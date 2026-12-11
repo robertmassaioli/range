@@ -48,15 +48,30 @@ storeRange (SingletonRange x) =
       , spanRanges = [(Bound x Inclusive, Bound x Inclusive)] }
 
 storeRanges :: (Ord a) => RangeMerge a -> [Range a] -> RangeMerge a
-storeRanges _ (InfiniteRange:_) = IRM
-storeRanges start ranges = unionRangeMerges start (go (map storeRange ranges))
-  where go [] = emptyRangeMerge
-        go (IRM:_) = IRM
-        go [r] = r
-        go rs = go (pairs rs)
-        pairs (IRM:_) = [IRM]
-        pairs (a:b:rs) = unionRangeMerges a b : pairs rs
-        pairs rs = rs
+storeRanges start ranges = case ranges of
+   InfiniteRange:_ -> IRM
+   _ -> case start of
+      RM Nothing Nothing [] -> case orderedSpans ranges of
+         Just spans -> RM Nothing Nothing (unionSpans spans)
+         Nothing -> reduce start ranges
+      _ -> reduce start ranges
+  where
+   reduce start' ranges' = unionRangeMerges start' (go (map storeRange ranges'))
+   orderedSpans = goOrdered Nothing []
+   goOrdered _ acc [] = Just (reverse acc)
+   goOrdered previous acc (r:rs) = case storeRange r of
+      RM Nothing Nothing [] -> goOrdered previous acc rs
+      RM Nothing Nothing [currentSpan@(lower, _)]
+         | maybe True (\p -> compareLower p lower /= GT) previous ->
+            goOrdered (Just lower) (currentSpan:acc) rs
+      _ -> Nothing
+   go [] = emptyRangeMerge
+   go (IRM:_) = IRM
+   go [r] = r
+   go rs = go (pairs rs)
+   pairs (IRM:_) = [IRM]
+   pairs (a:b:rs) = unionRangeMerges a b : pairs rs
+   pairs rs = rs
 
 loadRanges :: (Ord a) => [Range a] -> RangeMerge a
 loadRanges = storeRanges emptyRangeMerge
