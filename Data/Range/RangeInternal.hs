@@ -48,10 +48,13 @@ storeRange (SingletonRange x) =
       , spanRanges = [(Bound x Inclusive, Bound x Inclusive)] }
 
 storeRanges :: (Ord a) => RangeMerge a -> [Range a] -> RangeMerge a
-storeRanges start = unionRangeMerges start . go . map storeRange
+storeRanges _ (InfiniteRange:_) = IRM
+storeRanges start ranges = unionRangeMerges start (go (map storeRange ranges))
   where go [] = emptyRangeMerge
+        go (IRM:_) = IRM
         go [r] = r
         go rs = go (pairs rs)
+        pairs (IRM:_) = [IRM]
         pairs (a:b:rs) = unionRangeMerges a b : pairs rs
         pairs rs = rs
 
