@@ -41,8 +41,43 @@ Raw CSVs are checked in under `hill-climb/results/`.
 
 ## Candidate results
 
-Candidate evaluation pending.
+### Round 1: sorted-input fast path
+
+- Branch: `hill-climb/range-r1-sorted`; candidate commit: `0050ad7f15743c6c54d1e844c02fe2462d8d346f`.
+- Change: for an empty starting merge, detect finite range inputs already ordered by lower bound and canonicalize them with one `unionSpans` pass. Unsupported or out-of-order inputs retain the balanced pairwise fallback. The infinite-range short-circuit remains in place.
+- Verification: `stack test` passed (86 properties); all three benchmark runs passed all 13 selected benchmarks.
+- Candidate score: **+239.2% geometric-mean speedup** against baseline (3.39× speedup). No target case regressed.
+- Disposition: accepted and promoted to campaign branch as commit `f00ac35cac7b336f7a8b7cbdc34af10a41b057b6`.
+
+### Integrated campaign verification
+
+The promoted campaign branch passed `stack test` (86 properties) and three more runs of the same evaluator. Its median target score improved from **6.527 ms** to **1.941 ms** geometric-mean runtime, equivalent to **+236.4% geometric-mean speedup** (3.36×, or 70.3% lower geometric-mean runtime).
+
+| 10,000-input benchmark | Baseline median (ms) | Final median (ms) | Faster |
+| --- | ---: | ---: | ---: |
+| `mergeRanges/already-merged` | 16.910 | 2.815 | 83.3% |
+| `mergeRanges/fully-overlapping` | 1.729 | 1.293 | 25.3% |
+| `mergeRanges/disjoint` | 16.877 | 2.703 | 84.0% |
+| `union` | 50.790 | 9.281 | 81.7% |
+| `intersection/disjoint` | 34.654 | 3.120 | 91.0% |
+| `intersection/overlapping` | 0.000573 | 0.000484 | 15.5% |
+| `difference` | 34.456 | 6.536 | 81.0% |
+| `invert` | 36.766 | 21.720 | 40.9% |
+| `joinRanges/adjacent` | 34.107 | 19.931 | 41.6% |
+
+The four other selected 10,000-size benchmarks stayed within 0.3% of baseline; point membership queries improved. The checked-in baseline was measured on the same host/compiler as these candidates, avoiding the machine mismatch visible in the PR's pre-existing `bench-results.csv`.
+
+### Stopped hypotheses
+
+The 20% target was reached in round one, so the remaining candidates were not run:
+
+- `hill-climb/range-r1-sweep` — global sort and sweep: superseded when the target was met.
+- `hill-climb/range-r1-fanin` — wider balanced fan-in: superseded when the target was met.
+
+These branches remain at baseline commit `c22d6b4`; their worktrees are removed during closeout.
+
+Raw CSVs for baseline, standalone candidate, and integrated final runs are checked in under `hill-climb/results/`.
 
 ## Final disposition
 
-Pending.
+Target met in round one. The winning source commit is `f00ac35cac7b336f7a8b7cbdc34af10a41b057b6` on `hill-climb/range-20261212`. No changes were merged to `main` or pushed. The pre-existing repository checkout remains the campaign worktree by design.
