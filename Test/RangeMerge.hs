@@ -66,9 +66,29 @@ instance (Num a, Integral a, Ord a, Random a) => Arbitrary (RangeMerge a) where
 prop_export_load_is_identity :: RangeMerge Integer -> Bool
 prop_export_load_is_identity x = loadRanges (exportRangeMerge x) == x
 
+prop_load_infinite_absorbs_undefined_tail :: Bool
+prop_load_infinite_absorbs_undefined_tail =
+   loadRanges (InfiniteRange : (undefined :: [Range Integer])) == IRM
+
+prop_load_infinite_absorbs_undefined_tail_after_pair :: Bool
+prop_load_infinite_absorbs_undefined_tail_after_pair =
+   loadRanges (SingletonRange 1 : SingletonRange 2 : InfiniteRange : (undefined :: [Range Integer])) == IRM
+
+prop_load_infinite_absorbs_finite_tail :: Bool
+prop_load_infinite_absorbs_finite_tail =
+   loadRanges [InfiniteRange, SingletonRange (1 :: Integer)] == IRM
+
+prop_load_infinite_absorbs_infinite_tail :: Property
+prop_load_infinite_absorbs_infinite_tail = within 1000000 $
+   loadRanges (InfiniteRange : repeat (SingletonRange (1 :: Integer))) == IRM
+
 test_loadRM :: Test
 test_loadRM = testGroup "loadRanges function"
    [ testProperty "loading export results in identity" prop_export_load_is_identity
+   , testProperty "infinite range absorbs an undefined tail" prop_load_infinite_absorbs_undefined_tail
+   , testProperty "infinite range absorbs an undefined tail after a pair" prop_load_infinite_absorbs_undefined_tail_after_pair
+   , testProperty "infinite range absorbs a finite tail" prop_load_infinite_absorbs_finite_tail
+   , testProperty "infinite range absorbs an infinite tail" prop_load_infinite_absorbs_infinite_tail
    ]
 
 prop_invert_twice_is_identity :: RangeMerge Integer -> Bool
