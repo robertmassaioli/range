@@ -48,7 +48,12 @@ storeRange (SingletonRange x) =
       , spanRanges = [(Bound x Inclusive, Bound x Inclusive)] }
 
 storeRanges :: (Ord a) => RangeMerge a -> [Range a] -> RangeMerge a
-storeRanges start ranges = foldr unionRangeMerges start (map storeRange ranges)
+storeRanges start = unionRangeMerges start . go . map storeRange
+  where go [] = emptyRangeMerge
+        go [r] = r
+        go rs = go (pairs rs)
+        pairs (a:b:rs) = unionRangeMerges a b : pairs rs
+        pairs rs = rs
 
 loadRanges :: (Ord a) => [Range a] -> RangeMerge a
 loadRanges = storeRanges emptyRangeMerge
