@@ -56,8 +56,18 @@ storeRanges start ranges = case ranges of
          Nothing -> reduce start ranges
       _ -> reduce start ranges
   where
+   reduce :: (Ord a) => RangeMerge a -> [Range a] -> RangeMerge a
    reduce start' ranges' = unionRangeMerges start' (go (map storeRange ranges'))
+
+   orderedSpans :: (Ord a) => [Range a] -> Maybe [(Bound a, Bound a)]
    orderedSpans = goOrdered Nothing []
+
+   goOrdered
+      :: (Ord a)
+      => Maybe (Bound a)
+      -> [(Bound a, Bound a)]
+      -> [Range a]
+      -> Maybe [(Bound a, Bound a)]
    goOrdered _ acc [] = Just (reverse acc)
    goOrdered previous acc (r:rs) = case storeRange r of
       RM Nothing Nothing [] -> goOrdered previous acc rs
@@ -65,10 +75,14 @@ storeRanges start ranges = case ranges of
          | maybe True (\p -> compareLower p lower /= GT) previous ->
             goOrdered (Just lower) (currentSpan:acc) rs
       _ -> Nothing
+
+   go :: (Ord a) => [RangeMerge a] -> RangeMerge a
    go [] = emptyRangeMerge
    go (IRM:_) = IRM
    go [r] = r
    go rs = go (pairs rs)
+
+   pairs :: (Ord a) => [RangeMerge a] -> [RangeMerge a]
    pairs (IRM:_) = [IRM]
    pairs (a:b:rs) = unionRangeMerges a b : pairs rs
    pairs rs = rs
