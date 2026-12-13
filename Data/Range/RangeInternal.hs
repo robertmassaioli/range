@@ -68,6 +68,7 @@ storeRanges start ranges = case ranges of
       -> [(Bound a, Bound a)]
       -> [Range a]
       -> Maybe [(Bound a, Bound a)]
+   -- Spans are prepended for linear accumulation; restore input order for unionSpans.
    goOrdered _ acc [] = Just (reverse acc)
    goOrdered previous acc (r:rs) = case storeRange r of
       RM Nothing Nothing [] -> goOrdered previous acc rs
