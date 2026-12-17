@@ -67,6 +67,15 @@ The target score is the geometric mean of these nine per-case medians: **1.69514
 
 The candidate geometric-mean runtime was **1.440558 ms** versus the baseline **1.695148 ms**, a **17.67% geometric-mean speedup** (15.02% lower runtime). It did not meet the campaign's 20%-lower-runtime target of 1.356118 ms. No target case regressed by more than 10%; the largest repeatable slowdown was 7.8% for `mergeRanges/fully-overlapping`. The four non-target cases changed by +5.3%, +4.5%, +6.0%, and +1.7% respectively. This is a meaningful partial improvement, so retain it as the current best while evaluating the other round-one hypotheses from the same baseline.
 
+### Round 1, candidate B: fused ordered loader
+
+- Branch: `hill-climb/range-r1-fused-loader`; candidate commit: `4d54099`.
+- Change: for ordered finite singleton/span input, normalize and coalesce into a pending span during one scan. Unordered or semi-infinite inputs use the existing balanced fallback; early infinite-range absorption remains intact.
+- Correctness: `stack test` passed, including 45 doctest examples and 89 QuickCheck properties. Added edge-case and generated differential checks against the prior balanced loader, plus an undefined-tail absorption case.
+- Evaluator: three sequential runs, all 13 cases passed. Raw CSVs: `hill-climb/results/fused-loader-1.csv`, `fused-loader-2.csv`, `fused-loader-3.csv`.
+
+Target medians (ms): `mergeRanges/already-merged` 2.061 (1.184×), `mergeRanges/fully-overlapping` 1.067 (1.076×), `mergeRanges/disjoint` 2.081 (1.138×), `union` 7.184 (1.120×), `intersection/disjoint` 2.832 (0.970×), `intersection/overlapping` 0.000444 (1.010×), `difference` 4.914 (1.143×), `invert` 19.621 (0.940×), `joinRanges/adjacent` 18.559 (0.913×). Its geometric-mean runtime was **1.613302 ms**, a **5.07% speedup** (4.83% lower runtime) against baseline. The non-target medians changed by +9.1%, +8.6%, +2.8%, and +5.9%. The loader candidate is **rejected as a standalone change**: it is substantially weaker than candidate A and nearly reaches the 10% slowdown guardrail on `joinRanges/adjacent`. The loader may still be evaluated as a distinct combined candidate on top of A because both optimize successive stages of the same construction path; the combined result must be benchmarked independently.
+
 ## Final disposition
 
 Pending.
