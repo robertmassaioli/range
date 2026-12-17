@@ -333,6 +333,94 @@ test_ranges_direct_construction = testGroup "direct RangeMerge construction"
    , testProperty "intersection and difference retain normalized output" prop_intersection_and_difference_keep_normalized_results
    ]
 
+legacyInvert :: R.Ranges Integer -> R.Ranges Integer
+legacyInvert ranges = R.mergeRanges $ Alg.eval $
+   Alg.invert (Alg.const (R.unRanges ranges))
+
+legacyJoin :: R.Ranges Integer -> R.Ranges Integer
+legacyJoin ranges = R.mergeRanges $
+   exportRangeMerge (joinRM (loadRanges (R.unRanges ranges)))
+
+prop_direct_invert_matches_legacy :: Bool
+prop_direct_invert_matches_legacy = all agrees cases
+   where
+      exclusiveTouch = R.mergeRanges
+         [ SpanRange (Bound 1 Inclusive) (Bound 3 Exclusive)
+         , SpanRange (Bound 3 Exclusive) (Bound 5 Inclusive)
+         ]
+      updated = (mempty :: R.Ranges Integer)
+         { R.unRanges =
+            [ SpanRange (Bound 1 Inclusive) (Bound 2 Inclusive)
+            , SpanRange (Bound 5 Inclusive) (Bound 6 Inclusive)
+            ]
+         }
+      cases =
+         [ exclusiveTouch
+         , R.mergeRanges
+            [ SpanRange (Bound 1 Exclusive) (Bound 2 Inclusive)
+            , SpanRange (Bound 5 Exclusive) (Bound 7 Exclusive)
+            ]
+         , (mempty :: R.Ranges Integer)
+         , R.inf
+         , R.ubi 1 <> R.lbi 5
+         , updated
+         ] :: [R.Ranges Integer]
+      agrees input =
+         let actual = R.invert input
+             expected = legacyInvert input
+             points = [-10 .. 10]
+             exactTouchComplement =
+               [ UpperBoundRange (Bound 1 Exclusive)
+               , SingletonRange 3
+               , LowerBoundRange (Bound 5 Exclusive)
+               ]
+         in R.unRanges actual == R.unRanges expected
+            && all (\x -> R.inRanges actual x == R.inRanges expected x) points
+            && all (\x -> R.aboveRanges actual x == R.aboveRanges expected x) points
+            && all (\x -> R.belowRanges actual x == R.belowRanges expected x) points
+            && (input /= exclusiveTouch || R.unRanges actual == exactTouchComplement)
+
+prop_direct_join_matches_legacy_and_orders_gaps :: Property
+prop_direct_join_matches_legacy_and_orders_gaps = conjoin (map agrees cases)
+   where
+      adjacent = R.mergeRanges
+         [ SpanRange (Bound 0 Inclusive) (Bound 1 Inclusive)
+         , SpanRange (Bound 2 Inclusive) (Bound 3 Inclusive)
+         , SpanRange (Bound 4 Inclusive) (Bound 5 Inclusive)
+         ]
+      gapped = R.mergeRanges
+         [ SpanRange (Bound 1 Inclusive) (Bound 2 Inclusive)
+         , SpanRange (Bound 5 Inclusive) (Bound 6 Inclusive)
+         , SpanRange (Bound 9 Inclusive) (Bound 10 Inclusive)
+         ]
+      updated = (mempty :: R.Ranges Integer)
+         { R.unRanges =
+            [ SpanRange (Bound 9 Inclusive) (Bound 10 Inclusive)
+            , SpanRange (Bound 1 Inclusive) (Bound 2 Inclusive)
+            ]
+         }
+      cases = [adjacent, gapped, (mempty :: R.Ranges Integer), R.ubi 1 <> R.lbi 5, updated]
+      agrees input =
+         let actual = R.joinRanges input
+             expected = legacyJoin input
+             valid =
+               R.unRanges actual == R.unRanges expected
+               && all (\x -> R.inRanges actual x == R.inRanges expected x) [-10 .. 20]
+               && (input /= adjacent || R.unRanges actual ==
+                    [SpanRange (Bound 0 Inclusive) (Bound 5 Inclusive)])
+               && (input /= gapped || R.unRanges actual ==
+                    [ SpanRange (Bound 1 Inclusive) (Bound 2 Inclusive)
+                    , SpanRange (Bound 5 Inclusive) (Bound 6 Inclusive)
+                    , SpanRange (Bound 9 Inclusive) (Bound 10 Inclusive)
+                    ])
+         in counterexample (show (input, actual, expected)) valid
+
+test_direct_invert_join :: Test
+test_direct_invert_join = testGroup "direct inversion and finite join"
+   [ testProperty "finite inversion preserves complement inclusivity and fallbacks" prop_direct_invert_matches_legacy
+   , testProperty "finite join preserves adjacency and ascending gapped spans" prop_direct_join_matches_legacy_and_orders_gaps
+   ]
+
 prop_demorgans_law_one :: (RangeMerge Integer, RangeMerge Integer) -> Bool
 prop_demorgans_law_one (a, b) =
    (invertRM (a `unionRangeMerges` b)) == ((invertRM a) `intersectionRangeMerges` (invertRM b))
@@ -355,5 +443,6 @@ rangeMergeTestCases =
    , test_unionRM
    , test_intersectionRM
    , test_ranges_direct_construction
+   , test_direct_invert_join
    , test_complex_laws
    ]

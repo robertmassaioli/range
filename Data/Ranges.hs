@@ -99,12 +99,13 @@ module Data.Ranges (
 import Control.DeepSeq (NFData, rnf)
 
 import Data.Range.Data
+import Data.Range.Spans (joinSpans)
 import Data.Range.Util
   ( againstLowerBound, againstUpperBound, boundIsBetween, boundsOverlapType
   , invertBound, takeEvenly
   )
 import Data.Range.RangeInternal
-  ( loadRanges, exportRangeMerge, joinRM, buildSpanQuery
+  ( loadRanges, exportRangeMerge, joinRM, invertRM, buildSpanQuery
   , unionRangeMerges, RangeMerge(..)
   )
 import qualified Data.Range.Operators as Op
@@ -443,7 +444,9 @@ difference a b = mkRanges $ Alg.eval $
 -- >>> invert (1 +=* 10 <> 15 *=+ 20 :: Ranges Integer)
 -- Ranges [ube 1,10 +=+ 15,lbe 20]
 invert :: Ord a => Ranges a -> Ranges a
-invert = mkRanges . Alg.eval . Alg.invert . Alg.const . unRanges
+invert ranges = case loadRanges (unRanges ranges) of
+  rm@(RM Nothing Nothing _) -> rangesFromRangeMerge (invertRM rm)
+  rm -> mkRanges (exportRangeMerge (invertRM rm))
 
 -- ---------------------------------------------------------------------------
 -- Enumerable methods
@@ -480,4 +483,6 @@ fromRanges = takeEvenly . fmap fromRange . unRanges
 -- >>> joinRanges (mconcat [1 +=+ 5, 6 +=+ 10] :: Ranges Integer)
 -- Ranges [1 +=+ 10]
 joinRanges :: (Ord a, Enum a) => Ranges a -> Ranges a
-joinRanges = mkRanges . exportRangeMerge . joinRM . loadRanges . unRanges
+joinRanges ranges = case loadRanges (unRanges ranges) of
+  RM Nothing Nothing spans -> rangesFromRangeMerge (RM Nothing Nothing (joinSpans spans))
+  rm -> mkRanges (exportRangeMerge (joinRM rm))
