@@ -9,12 +9,14 @@ import Test.Framework (Test, testGroup)
 import Test.QuickCheck
 import Test.Framework.Providers.QuickCheck2
 
-import Control.Monad (liftM)
+import Control.Monad (liftM, replicateM)
+import Data.List (sortBy)
 import Data.Maybe (fromMaybe)
 import System.Random
 
 import Data.Range.Data
 import Data.Range.RangeInternal
+import Data.Range.Util (compareLower)
 import Data.List (subsequences)
 import qualified Data.Range.Algebra as Alg
 import qualified Data.Ranges as R
@@ -76,6 +78,15 @@ prop_load_infinite_absorbs_undefined_tail_after_pair :: Bool
 prop_load_infinite_absorbs_undefined_tail_after_pair =
    loadRanges (SingletonRange 1 : SingletonRange 2 : InfiniteRange : (undefined :: [Range Integer])) == IRM
 
+prop_load_infinite_absorbs_undefined_tail_after_spans :: Bool
+prop_load_infinite_absorbs_undefined_tail_after_spans =
+   loadRanges
+      ( SpanRange (Bound 1 Inclusive) (Bound 3 Exclusive)
+      : SpanRange (Bound 4 Inclusive) (Bound 8 Inclusive)
+      : InfiniteRange
+      : (undefined :: [Range Integer])
+      ) == IRM
+
 prop_load_infinite_absorbs_finite_tail :: Bool
 prop_load_infinite_absorbs_finite_tail =
    loadRanges [InfiniteRange, SingletonRange (1 :: Integer)] == IRM
@@ -89,9 +100,96 @@ test_loadRM = testGroup "loadRanges function"
    [ testProperty "loading export results in identity" prop_export_load_is_identity
    , testProperty "infinite range absorbs an undefined tail" prop_load_infinite_absorbs_undefined_tail
    , testProperty "infinite range absorbs an undefined tail after a pair" prop_load_infinite_absorbs_undefined_tail_after_pair
+   , testProperty "infinite range absorbs an undefined tail after ordered spans" prop_load_infinite_absorbs_undefined_tail_after_spans
    , testProperty "infinite range absorbs a finite tail" prop_load_infinite_absorbs_finite_tail
    , testProperty "infinite range absorbs an infinite tail" prop_load_infinite_absorbs_infinite_tail
    ]
+
+referenceLoadRanges :: Ord a => [Range a] -> RangeMerge a
+referenceLoadRanges ranges = case ranges of
+   InfiniteRange:_ -> IRM
+   _ -> unionRangeMerges emptyRangeMerge (go (map storeRange ranges))
+   where
+      go [] = emptyRangeMerge
+      go (IRM:_) = IRM
+      go [r] = r
+      go rs = go (pairs rs)
+
+      pairs (IRM:_) = [IRM]
+      pairs (a:b:rs) = unionRangeMerges a b : pairs rs
+      pairs rs = rs
+
+prop_ordered_loader_matches_balanced_reference :: Bool
+prop_ordered_loader_matches_balanced_reference = all agrees cases
+   where
+      cases =
+         [ [ SpanRange (Bound 1 Inclusive) (Bound 4 Exclusive)
+           , SpanRange (Bound 4 Inclusive) (Bound 7 Inclusive)
+           , SingletonRange 8
+           ]
+         , [ SpanRange (Bound 1 Exclusive) (Bound 5 Exclusive)
+           , SpanRange (Bound 5 Exclusive) (Bound 9 Inclusive)
+           ]
+         , [ SpanRange (Bound 1 Inclusive) (Bound 4 Inclusive)
+           , SpanRange (Bound 1 Exclusive) (Bound 10 Exclusive)
+           , SpanRange (Bound 1 Inclusive) (Bound 2 Inclusive)
+           ]
+         , [ SpanRange (Bound 9 Inclusive) (Bound 3 Exclusive)
+           , SpanRange (Bound 4 Exclusive) (Bound 4 Exclusive)
+           , SpanRange (Bound 5 Inclusive) (Bound 8 Inclusive)
+           ]
+         , [ SingletonRange 1
+           , SpanRange (Bound 2 Exclusive) (Bound 2 Inclusive)
+           , SpanRange (Bound 3 Inclusive) (Bound 6 Exclusive)
+           ]
+         , [ SpanRange (Bound 1 Inclusive) (Bound 10 Inclusive)
+           , SpanRange (Bound 2 Inclusive) (Bound 3 Inclusive)
+           , SingletonRange 0
+           ]
+         , [ UpperBoundRange (Bound 2 Exclusive)
+           , SpanRange (Bound 4 Inclusive) (Bound 8 Inclusive)
+           , LowerBoundRange (Bound 10 Exclusive)
+           ]
+         ] :: [[Range Integer]]
+      agrees ranges = loadRanges ranges == referenceLoadRanges ranges
+
+test_ordered_loader :: Test
+test_ordered_loader = testGroup "ordered range loader"
+   [ testProperty "ordered sweep matches balanced merge semantics" prop_ordered_loader_matches_balanced_reference
+   , testProperty "generated ordered finite ranges match balanced merge" prop_generated_ordered_loader_matches_balanced_reference
+   ]
+
+genOrderedFiniteRanges :: Gen [Range Integer]
+genOrderedFiniteRanges = do
+   count <- choose (0, 30) :: Gen Int
+   ranges <- replicateM count genFiniteRange
+   return $ sortBy compareRangeLower ranges
+   where
+      genFiniteRange = frequency
+         [ (2, SingletonRange <$> choose (-20, 20))
+         , (8, do
+               first <- choose (-20, 20)
+               width <- choose (-3, 8)
+               firstType <- elements [Inclusive, Exclusive]
+               secondType <- elements [Inclusive, Exclusive]
+               return $ SpanRange (Bound first firstType) (Bound (first + width) secondType)
+           )
+         ]
+
+      lowerForOrdering range = case storeRange range of
+         RM _ _ ((lower, _):_) -> Just lower
+         _ -> Nothing
+
+      compareRangeLower a b = case (lowerForOrdering a, lowerForOrdering b) of
+         (Just x, Just y) -> compareLower x y
+         (Nothing, Nothing) -> EQ
+         (Nothing, _) -> LT
+         (_, Nothing) -> GT
+
+prop_generated_ordered_loader_matches_balanced_reference :: Property
+prop_generated_ordered_loader_matches_balanced_reference =
+   forAll genOrderedFiniteRanges $ \ranges ->
+      loadRanges ranges === referenceLoadRanges ranges
 
 prop_invert_twice_is_identity :: RangeMerge Integer -> Bool
 prop_invert_twice_is_identity x = (invertRM . invertRM $ x) == x
@@ -231,6 +329,7 @@ test_complex_laws = testGroup "complex set theory rules"
 rangeMergeTestCases :: [Test]
 rangeMergeTestCases =
    [ test_loadRM
+   , test_ordered_loader
    , test_invertRM
    , test_unionRM
    , test_intersectionRM

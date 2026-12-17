@@ -52,30 +52,50 @@ storeRanges start ranges = case ranges of
    InfiniteRange:_ -> IRM
    _ -> case start of
       RM Nothing Nothing [] -> case orderedSpans ranges of
-         Just spans -> RM Nothing Nothing (unionSpans spans)
+         Just spans -> RM Nothing Nothing spans
          Nothing -> reduce start ranges
       _ -> reduce start ranges
   where
    reduce :: (Ord a) => RangeMerge a -> [Range a] -> RangeMerge a
    reduce start' ranges' = unionRangeMerges start' (go (map storeRange ranges'))
 
+   -- Normalize and coalesce ordered finite inputs in one sweep. Keep the
+   -- previous input lower bound separate from the pending coalesced span so
+   -- an absorbed input cannot conceal a later out-of-order span.
    orderedSpans :: (Ord a) => [Range a] -> Maybe [(Bound a, Bound a)]
-   orderedSpans = goOrdered Nothing []
+   orderedSpans = goOrdered Nothing Nothing []
 
    goOrdered
       :: (Ord a)
       => Maybe (Bound a)
+      -> Maybe (Bound a, Bound a)
       -> [(Bound a, Bound a)]
       -> [Range a]
       -> Maybe [(Bound a, Bound a)]
-   -- Spans are prepended for linear accumulation; restore input order for unionSpans.
-   goOrdered _ acc [] = Just (reverse acc)
-   goOrdered previous acc (r:rs) = case storeRange r of
-      RM Nothing Nothing [] -> goOrdered previous acc rs
-      RM Nothing Nothing [currentSpan@(lower, _)]
-         | maybe True (\p -> compareLower p lower /= GT) previous ->
-            goOrdered (Just lower) (currentSpan:acc) rs
-      _ -> Nothing
+   goOrdered _ pending acc [] = Just (reverse (maybe acc (:acc) pending))
+   goOrdered previous pending acc (r:rs) = case orderedSpan r of
+      Nothing -> Nothing
+      Just Nothing -> goOrdered previous pending acc rs
+      Just (Just currentSpan@(lower, upper))
+         | maybe False (\p -> compareLower p lower == GT) previous -> Nothing
+         | otherwise -> case pending of
+            Nothing -> goOrdered (Just lower) (Just currentSpan) acc rs
+            Just (pendingLower, pendingUpper)
+               | boundsOverlapType (pendingLower, pendingUpper) currentSpan /= Separate ->
+                  goOrdered (Just lower)
+                     (Just (pendingLower, maxBounds pendingUpper upper)) acc rs
+               | otherwise -> goOrdered (Just lower) (Just currentSpan)
+                  ((pendingLower, pendingUpper):acc) rs
+
+   -- Outer Nothing requests fallback; inner Nothing is a valid empty span.
+   orderedSpan :: (Ord a) => Range a -> Maybe (Maybe (Bound a, Bound a))
+   orderedSpan (SpanRange x@(Bound xValue xType) y@(Bound yValue yType))
+      | xValue == yValue && pointJoinType xType yType == Separate = Just Nothing
+      | otherwise = Just (Just (minBounds x y, maxBounds x y))
+   orderedSpan (SingletonRange x) =
+      let point = Bound x Inclusive
+      in Just (Just (point, point))
+   orderedSpan _ = Nothing
 
    go :: (Ord a) => [RangeMerge a] -> RangeMerge a
    go [] = emptyRangeMerge
