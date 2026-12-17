@@ -87,7 +87,27 @@ The target geometric-mean runtime was **1.754773 ms**, **3.40% slower** than bas
 
 ### Round 1 disposition
 
-Candidate A is the winner and current best at 15.02% lower geometric-mean runtime. Candidates B and C are retained as rejected branches. Candidate A is integrated next and will be re-evaluated on the campaign branch before further experiments.
+Candidate A is the winner and current best. Candidates B and C are retained as rejected branches.
+
+## Integrated candidate A verification
+
+Candidate A was cherry-picked onto the campaign branch as `58f5d25`. `stack test` passed (45 doctest examples and 90 QuickCheck properties), and three sequential evaluator runs passed all 13 cases. Raw CSVs: `hill-climb/results/integrated-a-1.csv`, `integrated-a-2.csv`, and `integrated-a-3.csv`.
+
+Against the original baseline runs, the integrated target geometric-mean runtime was **1.508203 ms** versus **1.695148 ms** (12.40% speedup, 11.03% lower runtime). The comparison also appeared to show 11.5% and 10.6% regressions in fully-overlapping merge and difference. Before rejecting it, I reran the unchanged baseline three times on the same host as a drift check. Those control runs scored **1.850015 ms**, 9.14% slower than the original baseline; their per-case medians were consistently about 8–10% higher. Against this late control, integrated candidate A is **18.48% lower runtime**, just short of the 20% target, and no target case regresses by more than 3.5%. The late controls are saved as `hill-climb/results/drift-baseline-1.csv`, `drift-baseline-2.csv`, and `drift-baseline-3.csv`; they document measurement drift and do not replace the original baseline record.
+
+| Target case | Late-control median (ms) | Integrated A median (ms) | Speedup |
+| --- | ---: | ---: | ---: |
+| `mergeRanges/already-merged` | 2.681 | 1.443 | 1.858× |
+| `mergeRanges/fully-overlapping` | 1.237 | 1.281 | 0.966× |
+| `mergeRanges/disjoint` | 2.596 | 1.445 | 1.797× |
+| `union` | 8.848 | 5.836 | 1.516× |
+| `intersection/disjoint` | 2.969 | 3.023 | 0.982× |
+| `intersection/overlapping` | 0.000478 | 0.000399 | 1.197× |
+| `difference` | 6.136 | 6.213 | 0.988× |
+| `invert` | 20.317 | 19.650 | 1.034× |
+| `joinRanges/adjacent` | 18.836 | 17.580 | 1.071× |
+
+The late-control baseline's 20%-lower-runtime threshold is 1.480012 ms; integrated A is 1.508203 ms. Round 2 starts from `58f5d25`, using integrated A's three-run medians as its incremental baseline and retaining the original nine-case objective. The next hypothesis combines A with the fused loader, which may reduce remaining work inside the single normalization pass; it must pass the same tests and be measured independently. A cumulative result must reach at least 20% lower runtime against a drift-comparable baseline before closeout.
 
 ## Final disposition
 
