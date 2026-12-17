@@ -150,4 +150,4 @@ The final geometric-mean runtime is **1.323182 ms**, **21.94% lower** than the o
 
 ## Final disposition
 
-Target met in round two. The accepted changes are direct `RangeMerge` construction plus the fused ordered finite loader. Candidates B and C from round one remain rejected and preserved as branches. The final code is on `hill-climb/range-performance-20261218`; it has not been merged or pushed. Worktree cleanup and registry closeout are pending.
+Target met in round two. The accepted changes are direct `RangeMerge` construction plus the fused ordered finite loader. Round-one candidates B and C remain rejected and preserved as branches. Candidate worktrees were clean and have been removed; their branches remain. The campaign branch is `hill-climb/range-performance-20261218`, with final source commit `f6af6bc`. It has not been merged or pushed. The campaign worktree will be removed after this closeout commit; the pre-existing `/Users/robertmassaioli/Code/range` checkout and its profiling outputs remain untouched.
