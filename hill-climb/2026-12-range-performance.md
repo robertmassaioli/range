@@ -20,7 +20,29 @@
 
 ## Baseline
 
-Pending. Run `stack test`, then three sequential evaluator runs from the campaign worktree. Record compiler, host, exact commands, raw CSV paths, per-case medians, and target score here before candidate evaluation.
+Commit: `148fb7065df28ae5367c07ad024bd6c6f1332dee` (campaign setup changes documentation only). Host: macOS 27.2.1, arm64. Stack 3.9.3, resolver `lts-24.36`, GHC 9.10.3. The benchmark uses `-O2` as configured in `range.cabal`.
+
+Correctness baseline: `stack test` passed, including 45 doctest examples and 86 QuickCheck properties. Each benchmark run passed all 13 selected cases. Runs were sequential and used the fixed command:
+
+```sh
+stack bench range:bench:bench-range --benchmark-arguments='--pattern 10000 --csv <absolute-path> --stdev 5'
+```
+
+Raw CSVs: `hill-climb/results/baseline-1.csv`, `baseline-2.csv`, and `baseline-3.csv`. Values below are the median of the three means (CSV unit picoseconds, displayed as milliseconds).
+
+| 10,000-input case | Run 1 (ms) | Run 2 (ms) | Run 3 (ms) | Median (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| `mergeRanges/already-merged` | 2.404 | 2.439 | 2.455 | 2.439 |
+| `mergeRanges/fully-overlapping` | 1.133 | 1.148 | 1.162 | 1.148 |
+| `mergeRanges/disjoint` | 2.340 | 2.368 | 2.403 | 2.368 |
+| `union` | 7.948 | 8.050 | 8.125 | 8.050 |
+| `intersection/disjoint` | 2.681 | 2.747 | 2.758 | 2.747 |
+| `intersection/overlapping` | 0.000445 | 0.000449 | 0.000452 | 0.000449 |
+| `difference` | 5.591 | 5.618 | 5.654 | 5.618 |
+| `invert` | 18.345 | 18.449 | 18.737 | 18.449 |
+| `joinRanges/adjacent` | 16.646 | 17.045 | 16.944 | 16.944 |
+
+The target score is the geometric mean of these nine per-case medians: **1.695148 ms**. A 20% lower runtime corresponds to at most **1.356118 ms**. The other four selected cases are point-query comparisons and `fromRanges/take-N`; their medians were 0.000109 ms, 0.000111 ms, 0.072065 ms, and 0.000635 ms respectively. The very small intersection time contributes one of nine equally weighted cases; the evaluator scores speed ratios rather than aggregate elapsed time.
 
 ## Candidate results
 
