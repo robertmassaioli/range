@@ -128,8 +128,26 @@ The late-control baseline's 20%-lower-runtime threshold is 1.480012 ms; integrat
 | `invert` | 19.628 | 18.871 | 1.040× |
 | `joinRanges/adjacent` | 17.624 | 17.957 | 0.981× |
 
-The candidate score is **1.334469 ms**, 11.65% lower than the round-two current-best score of **1.510490 ms**. Against the original baseline of **1.695148 ms**, it is **21.28% lower runtime**; against the late drift control of **1.850015 ms**, it is 27.87% lower. This clears the 20% target on the nine-case geometric mean. No target slowdown exceeds the 10% guardrail; `joinRanges/adjacent` is 1.9% slower versus round-two A. The four non-target changes versus round-two A were +3.9%, +5.0%, -2.9%, and +1.0%. The target is provisionally met; promotion and integrated verification remain.
+The candidate score is **1.334469 ms**, 11.65% lower than the round-two current-best score of **1.510490 ms**. Against the original baseline of **1.695148 ms**, it is **21.28% lower runtime**; against the late drift control of **1.850015 ms**, it is 27.87% lower. This clears the 20% target on the nine-case geometric mean. No target slowdown exceeds the 10% guardrail; `joinRanges/adjacent` is 1.9% slower versus round-two A. The four non-target changes versus round-two A were +3.9%, +5.0%, -2.9%, and +1.0%.
+
+## Final integrated verification
+
+Round-two candidate A was cherry-picked onto the campaign branch as source commit `f6af6bc`. The integrated tree passed `stack test` (45 doctest examples and 93 QuickCheck properties). Three final sequential evaluator runs passed all 13 cases; raw CSVs: `hill-climb/results/final-1.csv`, `final-2.csv`, and `final-3.csv`.
+
+| Target case | Original baseline median (ms) | Final median (ms) | Speedup |
+| --- | ---: | ---: | ---: |
+| `mergeRanges/already-merged` | 2.439 | 1.223 | 1.995× |
+| `mergeRanges/fully-overlapping` | 1.148 | 1.078 | 1.065× |
+| `mergeRanges/disjoint` | 2.368 | 1.203 | 1.968× |
+| `union` | 8.050 | 4.483 | 1.796× |
+| `intersection/disjoint` | 2.747 | 2.858 | 0.961× |
+| `intersection/overlapping` | 0.000449 | 0.000371 | 1.210× |
+| `difference` | 5.618 | 4.921 | 1.142× |
+| `invert` | 18.449 | 18.794 | 0.982× |
+| `joinRanges/adjacent` | 16.944 | 17.840 | 0.950× |
+
+The final geometric-mean runtime is **1.323182 ms**, **21.94% lower** than the original 1.695148 ms baseline (28.11% higher speed ratio). Against the late unchanged-baseline control of 1.850015 ms, final runtime is **28.48% lower**. Comparing to that drift control, no target case regressed; the weakest case, `intersection/disjoint`, improved 3.7%. The 20% target is met. The four non-target medians versus the round-two A control changed by +3.5%, +3.5%, -6.2%, and -0.1%; none is material.
 
 ## Final disposition
 
-Pending integrated verification of round-two candidate A.
+Target met in round two. The accepted changes are direct `RangeMerge` construction plus the fused ordered finite loader. Candidates B and C from round one remain rejected and preserved as branches. The final code is on `hill-climb/range-performance-20261218`; it has not been merged or pushed. Worktree cleanup and registry closeout are pending.
