@@ -105,7 +105,7 @@ import Data.Range.Util
   )
 import Data.Range.RangeInternal
   ( loadRanges, exportRangeMerge, joinRM, buildSpanQuery
-  , RangeMerge(..)
+  , unionRangeMerges, RangeMerge(..)
   )
 import qualified Data.Range.Operators as Op
 import qualified Data.Range.Algebra as Alg
@@ -113,12 +113,6 @@ import qualified Data.Range.Algebra as Alg
 -- ---------------------------------------------------------------------------
 -- Internal helpers
 -- ---------------------------------------------------------------------------
-
--- | Build an O(log n) membership predicate from a canonical range list.
-buildQuery :: Ord a => [Range a] -> a -> Bool
-buildQuery rs = case loadRanges rs of
-  IRM            -> const True
-  RM lb ub spans -> buildSpanQuery lb ub spans
 
 -- | Build an O(1) "above all ranges" predicate from the canonical range list.
 -- The last element has the largest upper bound; if @a@ is above it, it is
@@ -136,13 +130,22 @@ buildBelowQuery :: Ord a => [Range a] -> a -> Bool
 buildBelowQuery []    = const True
 buildBelowQuery (r:_) = belowRange r
 
--- | Smart constructor. Canonicalises the range list and pre-builds the
--- membership predicate. Every 'Ranges' value in this module is produced
--- through this function.
+-- | Smart constructor for arbitrary input lists. Canonicalises the list and
+-- pre-builds the cached predicates from the resulting 'RangeMerge'.
 mkRanges :: Ord a => [Range a] -> Ranges a
-mkRanges xs =
-  let canonical = Alg.eval $ Alg.union (Alg.const []) (Alg.const xs)
-  in Ranges canonical (buildQuery canonical) (buildAboveQuery canonical) (buildBelowQuery canonical)
+mkRanges = rangesFromRangeMerge . loadRanges
+
+-- | Construct the public representation and cached predicates from a
+-- canonical internal value. 'RangeMerge' operations maintain the canonical
+-- ordering and non-overlap invariants, so feeding their exported list back
+-- through 'mkRanges' would repeat the normalization work.
+rangesFromRangeMerge :: Ord a => RangeMerge a -> Ranges a
+rangesFromRangeMerge rm =
+  let canonical = exportRangeMerge rm
+      query = case rm of
+        IRM -> const True
+        RM lb ub spans -> buildSpanQuery lb ub spans
+  in Ranges canonical query (buildAboveQuery canonical) (buildBelowQuery canonical)
 
 -- ---------------------------------------------------------------------------
 -- The Ranges type
@@ -198,7 +201,8 @@ instance NFData a => NFData (Ranges a) where
   rnf r = rnf (unRanges r)
 
 instance Ord a => Semigroup (Ranges a) where
-  (<>) a b = mkRanges (unRanges a ++ unRanges b)
+  (<>) a b = rangesFromRangeMerge $
+    loadRanges (unRanges a) `unionRangeMerges` loadRanges (unRanges b)
 
 -- | Evaluates a 'Alg.RangeExpr' tree whose leaves are 'Ranges' values,
 -- producing a canonicalised 'Ranges' with a pre-built membership predicate.
@@ -414,8 +418,8 @@ mergeRanges = mkRanges
 -- >>> union (1 +=+ 10) (5 +=+ 15 :: Ranges Integer)
 -- Ranges [1 +=+ 15]
 union :: Ord a => Ranges a -> Ranges a -> Ranges a
-union a b = mkRanges $ Alg.eval $
-  Alg.union (Alg.const (unRanges a)) (Alg.const (unRanges b))
+union a b = rangesFromRangeMerge $
+  loadRanges (unRanges a) `unionRangeMerges` loadRanges (unRanges b)
 
 -- | Set intersection. Returns only values present in both.
 --

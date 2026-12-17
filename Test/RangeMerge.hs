@@ -16,6 +16,8 @@ import System.Random
 import Data.Range.Data
 import Data.Range.RangeInternal
 import Data.List (subsequences)
+import qualified Data.Range.Algebra as Alg
+import qualified Data.Ranges as R
 
 instance (Num a, Integral a, Ord a, Random a) => Arbitrary (RangeMerge a) where
    shrink = fmap (foldr unionRangeMerges emptyRangeMerge) . init . subsequences . unmergeRM
@@ -125,6 +127,93 @@ test_intersectionRM = testGroup "intersectionRangeMerges function"
    , testProperty "Intersection with infinite is self" prop_intersection_with_infinite_is_self
    ]
 
+-- Focused checks for the public RangeMerge-to-Ranges construction path.
+-- Compare values and all three cached queries against the prior list
+-- normalization route, including inputs whose raw spelling is tricky.
+legacyUnion :: R.Ranges Integer -> R.Ranges Integer -> R.Ranges Integer
+legacyUnion a b = R.mergeRanges (R.unRanges a ++ R.unRanges b)
+
+prop_union_direct_matches_normalization :: Bool
+prop_union_direct_matches_normalization = all agrees cases
+   where
+      reversed = SpanRange (Bound 9 Inclusive) (Bound 3 Exclusive)
+      empty = SpanRange (Bound 4 Exclusive) (Bound 4 Exclusive)
+      cases =
+         [ (1 R.+=* 5, 5 R.+=+ 9) :: (R.Ranges Integer, R.Ranges Integer) -- mixed inclusivity at a shared endpoint
+         , (R.ubi 2, 5 R.+=+ 9) -- finite spans with a semi-infinite tail
+         , (R.lbe 2, R.ube 8) -- opposite semi-infinite bounds
+         , (R.inf, 3 R.+=* 7) -- infinite absorption
+         , (R.mergeRanges [reversed, empty], R.mergeRanges [SingletonRange 6])
+         ]
+
+      agrees (a, b) =
+         let actual = R.union a b
+             expected = legacyUnion a b
+             points = [-12 .. 12]
+         in R.unRanges actual == R.unRanges expected
+            && all (\x -> R.inRanges actual x == R.inRanges expected x) points
+            && all (\x -> R.aboveRanges actual x == R.aboveRanges expected x) points
+            && all (\x -> R.belowRanges actual x == R.belowRanges expected x) points
+
+prop_mergeRanges_direct_construction_matches_legacy :: Bool
+prop_mergeRanges_direct_construction_matches_legacy = all agrees cases
+   where
+      reversed = SpanRange (Bound 9 Inclusive) (Bound 3 Exclusive)
+      empty = SpanRange (Bound 4 Exclusive) (Bound 4 Exclusive)
+      cases =
+         [ [reversed, empty]
+         , [SpanRange (Bound 1 Inclusive) (Bound 5 Exclusive), SpanRange (Bound 5 Inclusive) (Bound 9 Inclusive)]
+         , [UpperBoundRange (Bound 2 Exclusive), SpanRange (Bound 5 Exclusive) (Bound 8 Inclusive), LowerBoundRange (Bound 10 Exclusive)]
+         , [InfiniteRange, SingletonRange 6]
+         ] :: [[Range Integer]]
+
+      agrees raw =
+         let actual = R.mergeRanges raw
+             legacyCanonical = Alg.eval $ Alg.union (Alg.const []) (Alg.const raw)
+             points = [-12 .. 12]
+         in R.unRanges actual == legacyCanonical
+            && all (\x -> R.inRanges actual x == any (\r -> R.inRange r x) legacyCanonical) points
+            && all (\x -> R.aboveRanges actual x == all (\r -> R.aboveRange r x) legacyCanonical) points
+            && all (\x -> R.belowRanges actual x == all (\r -> R.belowRange r x) legacyCanonical) points
+
+prop_semigroup_union_matches_function :: Bool
+prop_semigroup_union_matches_function = all agrees cases
+   where
+      cases =
+         [ (1 R.+=* 5, 5 R.+=+ 9) :: (R.Ranges Integer, R.Ranges Integer)
+         , (R.ubi 2, 5 R.+=+ 9)
+         , (R.lbe 2, R.ube 8)
+         , (R.inf, 3 R.+=* 7)
+         ]
+      agrees (a, b) = (a <> b) == R.union a b
+
+prop_intersection_and_difference_keep_normalized_results :: Bool
+prop_intersection_and_difference_keep_normalized_results = all agrees cases
+   where
+      cases =
+         [ (1 R.+=* 5, 5 R.+=+ 9) :: (R.Ranges Integer, R.Ranges Integer)
+         , (R.ubi 2, 5 R.+=+ 9)
+         , (R.lbe 2, R.ube 8)
+         , (R.inf, 3 R.+=* 7)
+         ]
+      agrees (a, b) =
+         let aRanges = R.unRanges a
+             bRanges = R.unRanges b
+             expectedIntersection = R.mergeRanges $ Alg.eval $
+               Alg.intersection (Alg.const aRanges) (Alg.const bRanges)
+             expectedDifference = R.mergeRanges $ Alg.eval $
+               Alg.difference (Alg.const aRanges) (Alg.const bRanges)
+         in R.intersection a b == expectedIntersection
+            && R.difference a b == expectedDifference
+
+test_ranges_direct_construction :: Test
+test_ranges_direct_construction = testGroup "direct RangeMerge construction"
+   [ testProperty "mergeRanges matches legacy normalization and cached queries" prop_mergeRanges_direct_construction_matches_legacy
+   , testProperty "union matches legacy normalization and cached queries" prop_union_direct_matches_normalization
+   , testProperty "Semigroup union agrees with union" prop_semigroup_union_matches_function
+   , testProperty "intersection and difference retain normalized output" prop_intersection_and_difference_keep_normalized_results
+   ]
+
 prop_demorgans_law_one :: (RangeMerge Integer, RangeMerge Integer) -> Bool
 prop_demorgans_law_one (a, b) =
    (invertRM (a `unionRangeMerges` b)) == ((invertRM a) `intersectionRangeMerges` (invertRM b))
@@ -145,5 +234,6 @@ rangeMergeTestCases =
    , test_invertRM
    , test_unionRM
    , test_intersectionRM
+   , test_ranges_direct_construction
    , test_complex_laws
    ]
