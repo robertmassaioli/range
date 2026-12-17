@@ -116,15 +116,15 @@ main = do
 
   -- Tentative hill-climb sizes: Robert will calibrate these on the previous
   -- winning source before freezing the formal baseline.
-  let sortedMergeN = 3000
-      reverseMergeN = 1000
-      overlapMergeN = 3000
-      fragmentedN = 1200
-      disjointIntersectionN = 3000
-      outputIntersectionN = 1200
-      partialDifferenceN = 1200
-      invertN = 3000
-      joinN = 3000
+  let sortedMergeN = 80000
+      reverseMergeN = 12000
+      overlapMergeN = 150000
+      fragmentedN = 30000
+      disjointIntersectionN = 45000
+      outputIntersectionN = 22000
+      partialDifferenceN = 18000
+      invertN = 8000
+      joinN = 100000
   hcSortedMerge <- evaluate . force $ disjointSpans sortedMergeN
   hcReverseMerge <- evaluate . force $ reverse (disjointSpans reverseMergeN)
   hcOverlapMerge <- evaluate . force $ overlappingSpans overlapMergeN
@@ -262,25 +262,25 @@ main = do
 
     , bgroup "hill-climb"
         [ bgroup "mergeRanges"
-            [ bench "sorted-disjoint-3000" $ nf mergeRanges hcSortedMerge
-            , bench "reverse-disjoint-1000" $ nf mergeRanges hcReverseMerge
-            , bench "ordered-overlapping-3000" $ nf mergeRanges hcOverlapMerge
+            [ bench "sorted-disjoint-80000" $ nf mergeRanges hcSortedMerge
+            , bench "reverse-disjoint-12000" $ nf mergeRanges hcReverseMerge
+            , bench "ordered-overlapping-150000" $ nf mergeRanges hcOverlapMerge
             ]
         , bgroup "union"
-            [ bench "fragmented-partial-overlap-1200" $ nf (union hcFragmentedLeftSet) hcFragmentedRightSet
+            [ bench "fragmented-partial-overlap-30000" $ nf (union hcFragmentedLeftSet) hcFragmentedRightSet
             ]
         , bgroup "intersection"
-            [ bench "disjoint-relative-offset-3000" $ nf (intersection hcDisjointLeftSet) hcDisjointRightSet
-            , bench "many-output-spans-1200" $ nf (intersection hcIntersectionLeftSet) hcIntersectionRightSet
+            [ bench "disjoint-relative-offset-45000" $ nf (intersection hcDisjointLeftSet) hcDisjointRightSet
+            , bench "many-output-spans-22000" $ nf (intersection hcIntersectionLeftSet) hcIntersectionRightSet
             ]
         , bgroup "difference"
-            [ bench "many-partial-overlaps-1200" $ nf (difference hcDifferenceLeftSet) hcDifferenceRightSet
+            [ bench "many-partial-overlaps-18000" $ nf (difference hcDifferenceLeftSet) hcDifferenceRightSet
             ]
         , bgroup "invert"
-            [ bench "many-fragmented-spans-3000" $ nf invert hcInvertInput
+            [ bench "many-fragmented-spans-8000" $ nf invert hcInvertInput
             ]
         , bgroup "joinRanges"
-            [ bench "adjacent-integer-spans-3000" $ nf joinRanges hcJoinInput
+            [ bench "adjacent-integer-spans-100000" $ nf joinRanges hcJoinInput
             ]
         ]
     ]
