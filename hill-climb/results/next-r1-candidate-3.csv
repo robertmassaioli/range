@@ -1,0 +1,10 @@
+Name,Mean (ps),2*Stdev (ps)
+All.hill-climb.mergeRanges.sorted-disjoint-80000,20578276562,1722547978
+All.hill-climb.mergeRanges.reverse-disjoint-12000,21649262500,1107943732
+All.hill-climb.mergeRanges.ordered-overlapping-150000,11275926562,1030974078
+All.hill-climb.union.fragmented-partial-overlap-30000,21733625000,1744133022
+All.hill-climb.intersection.disjoint-relative-offset-45000,21462443750,1671796222
+All.hill-climb.intersection.many-output-spans-22000,19202506250,1311537720
+All.hill-climb.difference.many-partial-overlaps-18000,14737237500,895796782
+All.hill-climb.invert.many-fragmented-spans-8000,15496290625,421862174
+All.hill-climb.joinRanges.adjacent-integer-spans-100000,15936037500,884308982

@@ -47,7 +47,15 @@ One initial scoring attempt accidentally reused the profile-built executable and
 
 ## Candidate results
 
-Pending.
+### Candidate 1 — ordered loader bound kernel
+
+- Branch/commit: `hill-climb/range-next-r1-bound-kernel`, `6db4792` (`Optimize ordered range bound handling`). It changes the ordered finite loader to carry prior input lower bound and pending endpoints independently, normalize endpoint values with one `compare`, and use `compareUpperToLower` to detect coalescing. Focused tests cover exact equal-endpoint inclusivity and undefined singleton absorption before infinity; existing differential cases cover reversed, nested/equal-lower, and out-of-order-after-absorption input.
+- Correctness: `stack test` passed (45 doctest examples, 95 QuickCheck properties).
+- Primary evaluator: three sequential candidate runs are saved as `next-r1-candidate-{1,2,3}.csv`. Case medians give a **17.573326 ms** geometric mean, a **14.44% runtime reduction** versus the original 20.539209 ms baseline. Three interleaved unchanged-source controls (`next-drift-baseline-{1,2,3}.csv`) had a 20.110483 ms geometric mean; against that drift control the reduction is **12.62%**. All three candidate-run scores are stable, and no target shows a repeatable regression above 10%; this candidate is the current integrated best.
+- Main per-case gains versus the original baseline: ordered overlapping merge 44.2% lower, adjacent join 32.0% lower, partial-overlap difference 18.2% lower, many-output intersection 9.9% lower. The reverse-disjoint case was essentially flat. Relative to the interleaved controls, the largest slowdown was sorted-disjoint merge at 6.7%; other target cases were flat or faster.
+- Secondary suite: the original 13 cases passed twice. Median geometric mean across the 13 cases was 0.156302 ms for baseline controls and 0.112500 ms for candidate runs (28.0% lower). `elem-10000` looked 22.6% slower in full-suite runs, despite being unrelated to the changed code; isolated reruns were 204 μs candidate versus 197 μs baseline with broad variance. The initial apparent slowdown is treated as microbenchmark noise, not a repeatable regression. CSVs: `next-secondary-baseline.csv`, `next-secondary-control-{1,2}.csv`, `next-secondary-candidate-{1,2}.csv`, and `next-secondary-elem-{baseline,candidate}.csv`.
+
+The candidate is promoted because it produces a stable broad gain and passes correctness and secondary-suite guardrails. It does not yet meet the 20% campaign target. The next candidate will attempt direct canonical finite results for inversion and joining, then re-score the combined source.
 
 ## Final disposition
 
