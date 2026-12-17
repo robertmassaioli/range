@@ -15,15 +15,31 @@
 
 ## Candidate idea board
 
-| Candidate | Hypothesis and scope | Success criterion | Risk |
-| --- | --- | --- | --- |
-| Compare-based bound kernel | Reduce repeated `Ord` comparisons in bound normalization and sorted span coalescing across `Data/Range/Util.hs`, `RangeInternal.hs`, and `Spans.hs`; keep generic overlap checks where invariants are weaker. | ≥20% lower target geometric-mean runtime with correctness and regression guardrails satisfied. | Inclusive/exclusive tie cases and empty degenerate spans must match current semantics. |
-| Direct canonical operation results | Avoid export/reload normalization for proven canonical finite outputs from inversion/intersection/join in `Data/Ranges.hs`; retain the existing path for ambiguous mixed-tail cases. | Same target and guardrails. | `joinRM` has order-sensitive reversal behavior; finite shortcut must preserve output and `unRanges` cache semantics. |
-| Sort and coalesce finite input | Replace repeated balanced merges for arbitrary-order finite inputs with one stable sort and coalescing pass in `RangeInternal.hs`; preserve fallback for bounds/infinite/partial inputs. | Same target and guardrails. | Sorting overhead, stable tie ordering, degenerate spans, and undefined-tail behavior. |
+| Rank | Candidate | Hypothesis and scope | Success criterion | Risk |
+| --- | --- | --- | --- | --- |
+| 1 | Ordered loader kernel | Reduce state allocation and repeated bound work in `storeRanges.goOrdered` / `orderedSpan` using a compact worker that retains prior-input ordering state and pending normalized endpoints; normalize with one comparison and coalesce by comparing pending upper to incoming lower. Profile evidence: 40.2% attributed allocation in `goOrdered`, 8.8% CPU in `orderedSpan`, and high time/allocation in bound predicates. | At least 20% lower target geometric-mean runtime after correctness checks. | Equal endpoint inclusivity, reversed bounds, nested/equal-lower spans, lazy absorption of infinite ranges, and preserving disorder detection. |
+| 2 | Direct canonical finite results | Construct canonical finite outputs directly for inversion and joining, then evaluate whether finite intersection is worthwhile; skip redundant normalization only on proven finite paths. Profile indicates this is less universal than the loader, but the evaluator gives these operations independent cases. | Same score and guardrails. | Preserve ascending gapped join results, adjacency behavior, complement inclusivity, and `unRanges` cache semantics. |
+| 3 | Sort and coalesce finite input | Replace repeated balanced merges for arbitrary-order finite inputs with one stable sort and coalescing pass; preserve fallback for semi-infinite and infinite inputs. | Same score and guardrails. | Sorting overhead, stable tie ordering, degenerate spans, and undefined-tail behavior. |
 
 ## Workload calibration, profiling, and baseline
 
-The named workloads and initial data shapes were committed in `3bb6269`. Calibration is running only on the unchanged winner; calibration outputs do not count as candidate scores. Final sizes and results are pending. After freezing them, the evaluator commit becomes the source baseline for all candidate branches. Then profile the frozen suite, run `stack test`, take three interleaved primary evaluator samples for baseline and each candidate, and run the unchanged secondary suite. Record exact sizes, environment, commands, artifact paths, case medians, score, and spread.
+The named workloads and final calibrated sizes were committed in `8110e9f`. Calibration ran only on the unchanged winner and is excluded from score. Under `--timeout 2s --stdev 15`, final measured times were:
+
+| Workload | Input size | Calibration time |
+| --- | ---: | ---: |
+| Sorted disjoint merge | 80,000 | 19.9 ms |
+| Reverse disjoint merge | 12,000 | 20.5 ms |
+| Ordered overlapping merge | 150,000 | 19.0 ms |
+| Fragmented partial-overlap union | 30,000 per side | 23.8 ms |
+| Disjoint intersection | 45,000 per side | 22.2 ms |
+| Many-output intersection | 22,000 per side | 20.7 ms |
+| Partial-overlap difference | 18,000 per side | 18.4 ms |
+| Inversion | 8,000 | 14.9 ms |
+| Truly adjacent join | 100,000 | 24.3 ms |
+
+A fresh sequential profile pass on these workloads is recorded in [profiling notes](../profiling/2026-12-18-next/README.md); it ranked the ordered-loader kernel first (`goOrdered`: 40.2% attributed allocation; `orderedSpan`: 8.8% CPU), followed by direct finite inversion/join results, then sort-and-coalesce.
+
+The source implementation remains unchanged from `35f449b`; `8110e9f` is the frozen evaluator commit and source baseline for candidates. `stack test` passed (45 doctest examples and 93 QuickCheck properties). Formal three-sample baseline scoring and the unchanged secondary suite are pending. Record exact sizes, environment, commands, artifact paths, case medians, score, and spread.
 
 ## Candidate results
 
