@@ -87,6 +87,10 @@ prop_load_infinite_absorbs_undefined_tail_after_spans =
       : (undefined :: [Range Integer])
       ) == IRM
 
+prop_load_undefined_singleton_then_infinite_absorbs_tail :: Bool
+prop_load_undefined_singleton_then_infinite_absorbs_tail =
+   loadRanges (SingletonRange (undefined :: Integer) : InfiniteRange : undefined) == IRM
+
 prop_load_infinite_absorbs_finite_tail :: Bool
 prop_load_infinite_absorbs_finite_tail =
    loadRanges [InfiniteRange, SingletonRange (1 :: Integer)] == IRM
@@ -101,6 +105,7 @@ test_loadRM = testGroup "loadRanges function"
    , testProperty "infinite range absorbs an undefined tail" prop_load_infinite_absorbs_undefined_tail
    , testProperty "infinite range absorbs an undefined tail after a pair" prop_load_infinite_absorbs_undefined_tail_after_pair
    , testProperty "infinite range absorbs an undefined tail after ordered spans" prop_load_infinite_absorbs_undefined_tail_after_spans
+   , testProperty "undefined singleton before infinite still absorbs tail" prop_load_undefined_singleton_then_infinite_absorbs_tail
    , testProperty "infinite range absorbs a finite tail" prop_load_infinite_absorbs_finite_tail
    , testProperty "infinite range absorbs an infinite tail" prop_load_infinite_absorbs_infinite_tail
    ]
@@ -153,10 +158,26 @@ prop_ordered_loader_matches_balanced_reference = all agrees cases
          ] :: [[Range Integer]]
       agrees ranges = loadRanges ranges == referenceLoadRanges ranges
 
+prop_equal_endpoint_inclusivity_matches_exact_internal_output :: Bool
+prop_equal_endpoint_inclusivity_matches_exact_internal_output = all agrees
+   [ (lowerType, upperType)
+   | lowerType <- [Inclusive, Exclusive]
+   , upperType <- [Inclusive, Exclusive]
+   ]
+   where
+      agrees (lowerType, upperType) =
+         let actual = loadRanges
+               [SpanRange (Bound (5 :: Integer) lowerType) (Bound 5 upperType)]
+             expected = case (lowerType, upperType) of
+               (Exclusive, Exclusive) -> RM Nothing Nothing []
+               _ -> RM Nothing Nothing [(Bound 5 Inclusive, Bound 5 Inclusive)]
+         in actual == expected
+
 test_ordered_loader :: Test
 test_ordered_loader = testGroup "ordered range loader"
    [ testProperty "ordered sweep matches balanced merge semantics" prop_ordered_loader_matches_balanced_reference
    , testProperty "generated ordered finite ranges match balanced merge" prop_generated_ordered_loader_matches_balanced_reference
+   , testProperty "equal endpoint inclusivity has exact normalized output" prop_equal_endpoint_inclusivity_matches_exact_internal_output
    ]
 
 genOrderedFiniteRanges :: Gen [Range Integer]

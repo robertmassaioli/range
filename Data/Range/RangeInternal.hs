@@ -63,39 +63,61 @@ storeRanges start ranges = case ranges of
    -- previous input lower bound separate from the pending coalesced span so
    -- an absorbed input cannot conceal a later out-of-order span.
    orderedSpans :: (Ord a) => [Range a] -> Maybe [(Bound a, Bound a)]
-   orderedSpans = goOrdered Nothing Nothing []
+   orderedSpans = goOrdered Nothing Nothing Nothing []
 
    goOrdered
       :: (Ord a)
       => Maybe (Bound a)
-      -> Maybe (Bound a, Bound a)
+      -> Maybe (Bound a)
+      -> Maybe (Bound a)
       -> [(Bound a, Bound a)]
       -> [Range a]
       -> Maybe [(Bound a, Bound a)]
-   goOrdered _ pending acc [] = Just (reverse (maybe acc (:acc) pending))
-   goOrdered previous pending acc (r:rs) = case orderedSpan r of
-      Nothing -> Nothing
-      Just Nothing -> goOrdered previous pending acc rs
-      Just (Just currentSpan@(lower, upper))
-         | maybe False (\p -> compareLower p lower == GT) previous -> Nothing
-         | otherwise -> case pending of
-            Nothing -> goOrdered (Just lower) (Just currentSpan) acc rs
-            Just (pendingLower, pendingUpper)
-               | boundsOverlapType (pendingLower, pendingUpper) currentSpan /= Separate ->
-                  goOrdered (Just lower)
-                     (Just (pendingLower, maxBounds pendingUpper upper)) acc rs
-               | otherwise -> goOrdered (Just lower) (Just currentSpan)
-                  ((pendingLower, pendingUpper):acc) rs
+   goOrdered _ pendingLower pendingUpper acc [] =
+      Just (reverse (finishPending pendingLower pendingUpper acc))
+   goOrdered previous pendingLower pendingUpper acc (r:rs) = case r of
+      SingletonRange x ->
+         let point = Bound x Inclusive
+         in addOrderedSpan previous pendingLower pendingUpper acc point point rs
+      SpanRange (Bound x xType) (Bound y yType) -> case compare x y of
+         LT -> addOrderedSpan previous pendingLower pendingUpper acc
+            (Bound x xType) (Bound y yType) rs
+         GT -> addOrderedSpan previous pendingLower pendingUpper acc
+            (Bound y yType) (Bound x xType) rs
+         EQ -> case (xType, yType) of
+            (Exclusive, Exclusive) -> goOrdered previous pendingLower pendingUpper acc rs
+            _ -> let point = Bound x Inclusive
+                 in addOrderedSpan previous pendingLower pendingUpper acc point point rs
+      _ -> Nothing
 
-   -- Outer Nothing requests fallback; inner Nothing is a valid empty span.
-   orderedSpan :: (Ord a) => Range a -> Maybe (Maybe (Bound a, Bound a))
-   orderedSpan (SpanRange x@(Bound xValue xType) y@(Bound yValue yType))
-      | xValue == yValue && pointJoinType xType yType == Separate = Just Nothing
-      | otherwise = Just (Just (minBounds x y, maxBounds x y))
-   orderedSpan (SingletonRange x) =
-      let point = Bound x Inclusive
-      in Just (Just (point, point))
-   orderedSpan _ = Nothing
+   finishPending :: Maybe (Bound a) -> Maybe (Bound a) -> [(Bound a, Bound a)] -> [(Bound a, Bound a)]
+   finishPending (Just lower) (Just upper) acc = (lower, upper) : acc
+   finishPending _ _ acc = acc
+
+   addOrderedSpan
+      :: (Ord a)
+      => Maybe (Bound a)
+      -> Maybe (Bound a)
+      -> Maybe (Bound a)
+      -> [(Bound a, Bound a)]
+      -> Bound a
+      -> Bound a
+      -> [Range a]
+      -> Maybe [(Bound a, Bound a)]
+   addOrderedSpan previous pendingLower pendingUpper acc lower upper remaining
+      | maybe False (\p -> compareLower p lower == GT) previous = Nothing
+      | otherwise = case (pendingLower, pendingUpper) of
+         (Nothing, Nothing) -> goOrdered (Just lower) (Just lower) (Just upper) acc remaining
+         (Just currentLower, Just currentUpper) ->
+            case compareUpperToLower currentUpper lower of
+               LT -> goOrdered (Just lower) (Just lower) (Just upper)
+                  ((currentLower, currentUpper):acc) remaining
+               _ ->
+                  let mergedUpper = case compareHigher currentUpper upper of
+                        GT -> currentUpper
+                        _ -> upper
+                  in goOrdered (Just lower) (Just currentLower) (Just mergedUpper) acc remaining
+         _ -> Nothing
 
    go :: (Ord a) => [RangeMerge a] -> RangeMerge a
    go [] = emptyRangeMerge
