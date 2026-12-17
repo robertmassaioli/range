@@ -109,6 +109,27 @@ Against the original baseline runs, the integrated target geometric-mean runtime
 
 The late-control baseline's 20%-lower-runtime threshold is 1.480012 ms; integrated A is 1.508203 ms. Round 2 starts from `58f5d25`, using integrated A's three-run medians as its incremental baseline and retaining the original nine-case objective. The next hypothesis combines A with the fused loader, which may reduce remaining work inside the single normalization pass; it must pass the same tests and be measured independently. A cumulative result must reach at least 20% lower runtime against a drift-comparable baseline before closeout.
 
+### Round 2, candidate A: direct construction plus fused loader
+
+- Branch: `hill-climb/range-r2-direct-loader`; candidate commit: `9d15edc`; baseline source commit: `58f5d25`.
+- Change: combine direct `Ranges` construction/union from round 1 candidate A with the finite ordered fused loader from round 1 candidate B. Semi-infinite and unsorted input retain the balanced fallback; infinite-range absorption and laziness remain covered.
+- Correctness: `stack test` passed, including 45 doctest examples and 93 QuickCheck properties.
+- Evaluator: three sequential runs passed all 13 cases. Raw CSVs: `hill-climb/results/direct-loader-1.csv`, `direct-loader-2.csv`, and `direct-loader-3.csv`. Round-two current-best control CSVs: `round2-baseline-1.csv`, `round2-baseline-2.csv`, and `round2-baseline-3.csv`.
+
+| Target case | Round 2 A baseline median (ms) | Candidate median (ms) | Speedup |
+| --- | ---: | ---: | ---: |
+| `mergeRanges/already-merged` | 1.446 | 1.202 | 1.203× |
+| `mergeRanges/fully-overlapping` | 1.273 | 1.081 | 1.178× |
+| `mergeRanges/disjoint` | 1.443 | 1.231 | 1.172× |
+| `union` | 5.820 | 4.511 | 1.290× |
+| `intersection/disjoint` | 3.027 | 2.880 | 1.051× |
+| `intersection/overlapping` | 0.000409 | 0.000381 | 1.073× |
+| `difference` | 6.181 | 5.002 | 1.236× |
+| `invert` | 19.628 | 18.871 | 1.040× |
+| `joinRanges/adjacent` | 17.624 | 17.957 | 0.981× |
+
+The candidate score is **1.334469 ms**, 11.65% lower than the round-two current-best score of **1.510490 ms**. Against the original baseline of **1.695148 ms**, it is **21.28% lower runtime**; against the late drift control of **1.850015 ms**, it is 27.87% lower. This clears the 20% target on the nine-case geometric mean. No target slowdown exceeds the 10% guardrail; `joinRanges/adjacent` is 1.9% slower versus round-two A. The four non-target changes versus round-two A were +3.9%, +5.0%, -2.9%, and +1.0%. The target is provisionally met; promotion and integrated verification remain.
+
 ## Final disposition
 
-Pending.
+Pending integrated verification of round-two candidate A.
