@@ -76,6 +76,19 @@ The candidate geometric-mean runtime was **1.440558 ms** versus the baseline **1
 
 Target medians (ms): `mergeRanges/already-merged` 2.061 (1.184×), `mergeRanges/fully-overlapping` 1.067 (1.076×), `mergeRanges/disjoint` 2.081 (1.138×), `union` 7.184 (1.120×), `intersection/disjoint` 2.832 (0.970×), `intersection/overlapping` 0.000444 (1.010×), `difference` 4.914 (1.143×), `invert` 19.621 (0.940×), `joinRanges/adjacent` 18.559 (0.913×). Its geometric-mean runtime was **1.613302 ms**, a **5.07% speedup** (4.83% lower runtime) against baseline. The non-target medians changed by +9.1%, +8.6%, +2.8%, and +5.9%. The loader candidate is **rejected as a standalone change**: it is substantially weaker than candidate A and nearly reaches the 10% slowdown guardrail on `joinRanges/adjacent`. The loader may still be evaluated as a distinct combined candidate on top of A because both optimize successive stages of the same construction path; the combined result must be benchmarked independently.
 
+### Round 1, candidate C: finite span union fast path
+
+- Branch: `hill-climb/range-r1-span-union`; candidate commit: `8bb2e2a`.
+- Change: when both internal operands are finite and boundless, insertion-sort and coalesce their spans directly, skipping semi-infinite-bound filter folds. Other cases use the existing generic implementation.
+- Correctness: `stack test` passed, including 45 doctest examples and 87 QuickCheck properties. A generated differential property compares finite union results to the original generic implementation across overlaps, shared endpoints with mixed inclusivity, and gaps.
+- Evaluator: three sequential runs; all 13 cases passed. Raw CSVs: `hill-climb/results/span-union-1.csv`, `span-union-2.csv`, `span-union-3.csv`.
+
+The target geometric-mean runtime was **1.754773 ms**, **3.40% slower** than baseline. `union` regressed 15.2%, `intersection/disjoint` 12.1%, `difference` 11.2%, `invert` 12.3%, and `mergeRanges/fully-overlapping` 10.1%. The candidate is **rejected**: it missed the target and violates the no-repeatable-target-regression-over-10% guardrail. Its improvements to the two other `mergeRanges` cases do not offset the broad regressions.
+
+### Round 1 disposition
+
+Candidate A is the winner and current best at 15.02% lower geometric-mean runtime. Candidates B and C are retained as rejected branches. Candidate A is integrated next and will be re-evaluated on the campaign branch before further experiments.
+
 ## Final disposition
 
 Pending.
