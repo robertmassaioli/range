@@ -46,7 +46,26 @@ The target score is the geometric mean of these nine per-case medians: **1.69514
 
 ## Candidate results
 
-Pending.
+### Round 1, candidate A: direct RangeMerge construction
+
+- Branch: `hill-climb/range-r1-no-renormalize`; candidate commit: `6e10ca3`.
+- Change: normalize arbitrary lists once with `loadRanges`; build public `Ranges` values and their cached membership query directly from the resulting `RangeMerge`. Binary and Semigroup union load each operand from `unRanges`, combine with `unionRangeMerges`, then construct directly. Intersection, difference, inversion, and `joinRanges` retain the existing paths because their mixed-tail and ordering invariants need separate review.
+- Correctness: `stack test` passed, including 45 doctest examples and 90 QuickCheck properties. Added targeted tests compare canonical lists and membership/above/below queries for mixed inclusive bounds, semi-infinite and infinite inputs, reversed and empty spans, union, and construction; intersection/difference remain checked against the prior normalization path.
+- Evaluator: three sequential runs; all 13 selected cases passed. Raw CSVs: `hill-climb/results/direct-rm-1.csv`, `direct-rm-2.csv`, `direct-rm-3.csv`.
+
+| Target case | Baseline median (ms) | Candidate median (ms) | Speedup |
+| --- | ---: | ---: | ---: |
+| `mergeRanges/already-merged` | 2.439 | 1.382 | 1.765× |
+| `mergeRanges/fully-overlapping` | 1.148 | 1.237 | 0.928× |
+| `mergeRanges/disjoint` | 2.368 | 1.346 | 1.759× |
+| `union` | 8.050 | 5.379 | 1.497× |
+| `intersection/disjoint` | 2.747 | 2.918 | 0.942× |
+| `intersection/overlapping` | 0.000449 | 0.000398 | 1.127× |
+| `difference` | 5.618 | 5.916 | 0.950× |
+| `invert` | 18.449 | 18.537 | 0.995× |
+| `joinRanges/adjacent` | 16.944 | 16.935 | 1.000× |
+
+The candidate geometric-mean runtime was **1.440558 ms** versus the baseline **1.695148 ms**, a **17.67% geometric-mean speedup** (15.02% lower runtime). It did not meet the campaign's 20%-lower-runtime target of 1.356118 ms. No target case regressed by more than 10%; the largest repeatable slowdown was 7.8% for `mergeRanges/fully-overlapping`. The four non-target cases changed by +5.3%, +4.5%, +6.0%, and +1.7% respectively. This is a meaningful partial improvement, so retain it as the current best while evaluating the other round-one hypotheses from the same baseline.
 
 ## Final disposition
 
