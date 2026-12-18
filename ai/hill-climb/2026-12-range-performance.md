@@ -28,7 +28,7 @@ Correctness baseline: `stack test` passed, including 45 doctest examples and 86 
 stack bench range:bench:bench-range --benchmark-arguments='--pattern 10000 --csv <absolute-path> --stdev 5'
 ```
 
-Raw CSVs: `hill-climb/results/baseline-1.csv`, `baseline-2.csv`, and `baseline-3.csv`. Values below are the median of the three means (CSV unit picoseconds, displayed as milliseconds).
+Raw CSVs: `ai/hill-climb/results/baseline-1.csv`, `baseline-2.csv`, and `baseline-3.csv`. Values below are the median of the three means (CSV unit picoseconds, displayed as milliseconds).
 
 | 10,000-input case | Run 1 (ms) | Run 2 (ms) | Run 3 (ms) | Median (ms) |
 | --- | ---: | ---: | ---: | ---: |
@@ -51,7 +51,7 @@ The target score is the geometric mean of these nine per-case medians: **1.69514
 - Branch: `hill-climb/range-r1-no-renormalize`; candidate commit: `6e10ca3`.
 - Change: normalize arbitrary lists once with `loadRanges`; build public `Ranges` values and their cached membership query directly from the resulting `RangeMerge`. Binary and Semigroup union load each operand from `unRanges`, combine with `unionRangeMerges`, then construct directly. Intersection, difference, inversion, and `joinRanges` retain the existing paths because their mixed-tail and ordering invariants need separate review.
 - Correctness: `stack test` passed, including 45 doctest examples and 90 QuickCheck properties. Added targeted tests compare canonical lists and membership/above/below queries for mixed inclusive bounds, semi-infinite and infinite inputs, reversed and empty spans, union, and construction; intersection/difference remain checked against the prior normalization path.
-- Evaluator: three sequential runs; all 13 selected cases passed. Raw CSVs: `hill-climb/results/direct-rm-1.csv`, `direct-rm-2.csv`, `direct-rm-3.csv`.
+- Evaluator: three sequential runs; all 13 selected cases passed. Raw CSVs: `ai/hill-climb/results/direct-rm-1.csv`, `direct-rm-2.csv`, `direct-rm-3.csv`.
 
 | Target case | Baseline median (ms) | Candidate median (ms) | Speedup |
 | --- | ---: | ---: | ---: |
@@ -72,7 +72,7 @@ The candidate geometric-mean runtime was **1.440558 ms** versus the baseline **1
 - Branch: `hill-climb/range-r1-fused-loader`; candidate commit: `4d54099`.
 - Change: for ordered finite singleton/span input, normalize and coalesce into a pending span during one scan. Unordered or semi-infinite inputs use the existing balanced fallback; early infinite-range absorption remains intact.
 - Correctness: `stack test` passed, including 45 doctest examples and 89 QuickCheck properties. Added edge-case and generated differential checks against the prior balanced loader, plus an undefined-tail absorption case.
-- Evaluator: three sequential runs, all 13 cases passed. Raw CSVs: `hill-climb/results/fused-loader-1.csv`, `fused-loader-2.csv`, `fused-loader-3.csv`.
+- Evaluator: three sequential runs, all 13 cases passed. Raw CSVs: `ai/hill-climb/results/fused-loader-1.csv`, `fused-loader-2.csv`, `fused-loader-3.csv`.
 
 Target medians (ms): `mergeRanges/already-merged` 2.061 (1.184×), `mergeRanges/fully-overlapping` 1.067 (1.076×), `mergeRanges/disjoint` 2.081 (1.138×), `union` 7.184 (1.120×), `intersection/disjoint` 2.832 (0.970×), `intersection/overlapping` 0.000444 (1.010×), `difference` 4.914 (1.143×), `invert` 19.621 (0.940×), `joinRanges/adjacent` 18.559 (0.913×). Its geometric-mean runtime was **1.613302 ms**, a **5.07% speedup** (4.83% lower runtime) against baseline. The non-target medians changed by +9.1%, +8.6%, +2.8%, and +5.9%. The loader candidate is **rejected as a standalone change**: it is substantially weaker than candidate A and nearly reaches the 10% slowdown guardrail on `joinRanges/adjacent`. The loader may still be evaluated as a distinct combined candidate on top of A because both optimize successive stages of the same construction path; the combined result must be benchmarked independently.
 
@@ -81,7 +81,7 @@ Target medians (ms): `mergeRanges/already-merged` 2.061 (1.184×), `mergeRanges/
 - Branch: `hill-climb/range-r1-span-union`; candidate commit: `8bb2e2a`.
 - Change: when both internal operands are finite and boundless, insertion-sort and coalesce their spans directly, skipping semi-infinite-bound filter folds. Other cases use the existing generic implementation.
 - Correctness: `stack test` passed, including 45 doctest examples and 87 QuickCheck properties. A generated differential property compares finite union results to the original generic implementation across overlaps, shared endpoints with mixed inclusivity, and gaps.
-- Evaluator: three sequential runs; all 13 cases passed. Raw CSVs: `hill-climb/results/span-union-1.csv`, `span-union-2.csv`, `span-union-3.csv`.
+- Evaluator: three sequential runs; all 13 cases passed. Raw CSVs: `ai/hill-climb/results/span-union-1.csv`, `span-union-2.csv`, `span-union-3.csv`.
 
 The target geometric-mean runtime was **1.754773 ms**, **3.40% slower** than baseline. `union` regressed 15.2%, `intersection/disjoint` 12.1%, `difference` 11.2%, `invert` 12.3%, and `mergeRanges/fully-overlapping` 10.1%. The candidate is **rejected**: it missed the target and violates the no-repeatable-target-regression-over-10% guardrail. Its improvements to the two other `mergeRanges` cases do not offset the broad regressions.
 
@@ -91,9 +91,9 @@ Candidate A is the winner and current best. Candidates B and C are retained as r
 
 ## Integrated candidate A verification
 
-Candidate A was cherry-picked onto the campaign branch as `58f5d25`. `stack test` passed (45 doctest examples and 90 QuickCheck properties), and three sequential evaluator runs passed all 13 cases. Raw CSVs: `hill-climb/results/integrated-a-1.csv`, `integrated-a-2.csv`, and `integrated-a-3.csv`.
+Candidate A was cherry-picked onto the campaign branch as `58f5d25`. `stack test` passed (45 doctest examples and 90 QuickCheck properties), and three sequential evaluator runs passed all 13 cases. Raw CSVs: `ai/hill-climb/results/integrated-a-1.csv`, `integrated-a-2.csv`, and `integrated-a-3.csv`.
 
-Against the original baseline runs, the integrated target geometric-mean runtime was **1.508203 ms** versus **1.695148 ms** (12.40% speedup, 11.03% lower runtime). The comparison also appeared to show 11.5% and 10.6% regressions in fully-overlapping merge and difference. Before rejecting it, I reran the unchanged baseline three times on the same host as a drift check. Those control runs scored **1.850015 ms**, 9.14% slower than the original baseline; their per-case medians were consistently about 8–10% higher. Against this late control, integrated candidate A is **18.48% lower runtime**, just short of the 20% target, and no target case regresses by more than 3.5%. The late controls are saved as `hill-climb/results/drift-baseline-1.csv`, `drift-baseline-2.csv`, and `drift-baseline-3.csv`; they document measurement drift and do not replace the original baseline record.
+Against the original baseline runs, the integrated target geometric-mean runtime was **1.508203 ms** versus **1.695148 ms** (12.40% speedup, 11.03% lower runtime). The comparison also appeared to show 11.5% and 10.6% regressions in fully-overlapping merge and difference. Before rejecting it, I reran the unchanged baseline three times on the same host as a drift check. Those control runs scored **1.850015 ms**, 9.14% slower than the original baseline; their per-case medians were consistently about 8–10% higher. Against this late control, integrated candidate A is **18.48% lower runtime**, just short of the 20% target, and no target case regresses by more than 3.5%. The late controls are saved as `ai/hill-climb/results/drift-baseline-1.csv`, `drift-baseline-2.csv`, and `drift-baseline-3.csv`; they document measurement drift and do not replace the original baseline record.
 
 | Target case | Late-control median (ms) | Integrated A median (ms) | Speedup |
 | --- | ---: | ---: | ---: |
@@ -114,7 +114,7 @@ The late-control baseline's 20%-lower-runtime threshold is 1.480012 ms; integrat
 - Branch: `hill-climb/range-r2-direct-loader`; candidate commit: `9d15edc`; baseline source commit: `58f5d25`.
 - Change: combine direct `Ranges` construction/union from round 1 candidate A with the finite ordered fused loader from round 1 candidate B. Semi-infinite and unsorted input retain the balanced fallback; infinite-range absorption and laziness remain covered.
 - Correctness: `stack test` passed, including 45 doctest examples and 93 QuickCheck properties.
-- Evaluator: three sequential runs passed all 13 cases. Raw CSVs: `hill-climb/results/direct-loader-1.csv`, `direct-loader-2.csv`, and `direct-loader-3.csv`. Round-two current-best control CSVs: `round2-baseline-1.csv`, `round2-baseline-2.csv`, and `round2-baseline-3.csv`.
+- Evaluator: three sequential runs passed all 13 cases. Raw CSVs: `ai/hill-climb/results/direct-loader-1.csv`, `direct-loader-2.csv`, and `direct-loader-3.csv`. Round-two current-best control CSVs: `round2-baseline-1.csv`, `round2-baseline-2.csv`, and `round2-baseline-3.csv`.
 
 | Target case | Round 2 A baseline median (ms) | Candidate median (ms) | Speedup |
 | --- | ---: | ---: | ---: |
@@ -132,7 +132,7 @@ The candidate score is **1.334469 ms**, 11.65% lower than the round-two current-
 
 ## Final integrated verification
 
-Round-two candidate A was cherry-picked onto the campaign branch as source commit `f6af6bc`. The integrated tree passed `stack test` (45 doctest examples and 93 QuickCheck properties). Three final sequential evaluator runs passed all 13 cases; raw CSVs: `hill-climb/results/final-1.csv`, `final-2.csv`, and `final-3.csv`.
+Round-two candidate A was cherry-picked onto the campaign branch as source commit `f6af6bc`. The integrated tree passed `stack test` (45 doctest examples and 93 QuickCheck properties). Three final sequential evaluator runs passed all 13 cases; raw CSVs: `ai/hill-climb/results/final-1.csv`, `final-2.csv`, and `final-3.csv`.
 
 | Target case | Original baseline median (ms) | Final median (ms) | Speedup |
 | --- | ---: | ---: | ---: |

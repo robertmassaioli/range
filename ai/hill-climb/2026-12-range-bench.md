@@ -13,7 +13,7 @@
 
 - Commit: `c22d6b42c0b27133700181dd0615ac44216b7ea5` (PR #2 head plus the infinite-range short-circuit fix and regression tests).
 - Existing correctness check: `stack test` passed, 86 properties, 0 failures.
-- Evaluator command (each run): `stack bench range:bench:bench-range --benchmark-arguments='--pattern 10000 --csv hill-climb/results/baseline-N.csv --stdev 5'`.
+- Evaluator command (each run): `stack bench range:bench:bench-range --benchmark-arguments='--pattern 10000 --csv ai/hill-climb/results/baseline-N.csv --stdev 5'`.
 - Three runs passed all 13 selected benchmarks. The target metric is the geometric mean of median run times across the nine named operations; lower is better.
 - Baseline target score: **6.527 ms geometric mean**. Its small magnitude reflects the very fast `intersection/overlapping` case; candidate scoring uses the geometric mean of per-benchmark speedup ratios, so unchanged fast cases contribute a factor of 1 rather than swamping the larger operations.
 
@@ -29,7 +29,7 @@
 | `invert` | 36.295 | 36.766 | 36.792 | 36.766 |
 | `joinRanges/adjacent` | 33.903 | 34.193 | 34.107 | 34.107 |
 
-Raw CSVs are checked in under `hill-climb/results/`.
+Raw CSVs are checked in under `ai/hill-climb/results/`.
 
 ## Candidate idea board
 
@@ -76,7 +76,7 @@ The 20% target was reached in round one, so the remaining candidates were not ru
 
 These branches remain at baseline commit `c22d6b4`; their worktrees are removed during closeout.
 
-Raw CSVs for baseline, standalone candidate, and integrated final runs are checked in under `hill-climb/results/`.
+Raw CSVs for baseline, standalone candidate, and integrated final runs are checked in under `ai/hill-climb/results/`.
 
 ## Final disposition
 

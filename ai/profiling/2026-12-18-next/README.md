@@ -39,11 +39,11 @@ Profiles identify where to test; they do not establish a performance win. Candid
 All profiler processes used the profile-built executable under `.stack-work/dist/aarch64-osx/ghc-9.10.3/build/bench-range/bench-range`, and all ran sequentially:
 
 - Normal RTS allocation/GC summary: `+RTS -s -RTS`; files `rts-stats.csv`, `rts-stats.log`.
-- Cost-centre CPU/allocation: `+RTS -p -poprofiling/2026-12-18-next/cost-centre.prof -RTS`; files `cost-centre.prof.prof`, `cost-centre.csv`, `cost-centre.log`.
-- Heap by closure type and eventlog: `+RTS -hT -l -olprofiling/2026-12-18-next/heap-closure.eventlog -RTS`; files `heap-closure.*`.
-- Heap by type and eventlog: `+RTS -hy -l -olprofiling/2026-12-18-next/heap-type.eventlog -RTS`; files `heap-type.*`.
-- Heap by retainer and eventlog: `+RTS -hr -l -olprofiling/2026-12-18-next/heap-retainer.eventlog -RTS`; files `heap-retainer.*`.
-- Ticky text: on a separately rebuilt `-ticky` binary, `+RTS -rprofiling/2026-12-18-next/ticky.txt -RTS`; files `ticky.*`.
-- Ticky eventlog: on the ticky build, `+RTS -lT -olprofiling/2026-12-18-next/ticky.eventlog -RTS`; files `ticky-eventlog.*`.
+- Cost-centre CPU/allocation: `+RTS -p -poai/profiling/2026-12-18-next/cost-centre.prof -RTS`; files `cost-centre.prof.prof`, `cost-centre.csv`, `cost-centre.log`.
+- Heap by closure type and eventlog: `+RTS -hT -l -olai/profiling/2026-12-18-next/heap-closure.eventlog -RTS`; files `heap-closure.*`.
+- Heap by type and eventlog: `+RTS -hy -l -olai/profiling/2026-12-18-next/heap-type.eventlog -RTS`; files `heap-type.*`.
+- Heap by retainer and eventlog: `+RTS -hr -l -olai/profiling/2026-12-18-next/heap-retainer.eventlog -RTS`; files `heap-retainer.*`.
+- Ticky text: on a separately rebuilt `-ticky` binary, `+RTS -rai/profiling/2026-12-18-next/ticky.txt -RTS`; files `ticky.*`.
+- Ticky eventlog: on the ticky build, `+RTS -lT -olai/profiling/2026-12-18-next/ticky.eventlog -RTS`; files `ticky-eventlog.*`.
 
 Eventlogs were rendered to HTML with `eventlog2html`. `heap-type.hp` was retained as the sampled heap profile. Timings in profile CSVs are diagnostic only.

@@ -19,7 +19,7 @@ Implemented in `Test/RangeLaws.hs` with 15 QuickCheck properties covering idempo
 
 In `Test/Range.hs:70-71`, the span generator always uses `+=+` (inclusive/inclusive). `Exclusive` bounds are never exercised in any generated `SpanRange`. This means properties involving exclusive bounds are only tested at the `RangeMerge` level (via `maybeBound` in `RangeMerge.hs`), not through the public API.
 
-Implementation plan: see `ai-planning/arbitrary-exclusive-bounds-proposal.md`.
+Implementation plan: see `ai/proposals/002-arbitrary-exclusive-bounds.md`.
 
 ## 3. No benchmark suite **[DONE]**
 
