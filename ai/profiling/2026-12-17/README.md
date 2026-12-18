@@ -19,7 +19,7 @@ Profiling builds change runtime cost and may affect optimization. Their timings 
 
 ## Results and artifacts
 
-Artifact links are relative to this directory. CSVs contain per-case benchmark measurements; logs and profile artifacts preserve mode-specific output. The [23 MB profiling artifact archive](profiling-artifacts.tar.gz) contains all generated artifacts and logs, including the individual files named below.
+The compact CSV summaries are stored alongside this report. Generated profiler dumps, eventlogs, logs, and rendered HTML were removed from Git history to keep clones small; the commands below document how to regenerate them.
 
 | Mode | Result | Artifacts | Status |
 | --- | --- | --- | --- |

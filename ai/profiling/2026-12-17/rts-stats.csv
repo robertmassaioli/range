@@ -1,0 +1,14 @@
+Name,Mean (ps),2*Stdev (ps),Allocated,Copied,Peak Memory
+All.point-queries.inRanges/disjoint-spans.10000,106786,5592,112,0,22020096
+All.point-queries.inRanges/vs-elem.inRanges-10000,107799,10112,112,0,22020096
+All.point-queries.inRanges/vs-elem.elem-10000,69691210,6564518,25,0,22020096
+All.set-operations.mergeRanges/already-merged.10000,2372202343,114395840,8619767,2863169,31457280
+All.set-operations.mergeRanges/fully-overlapping.10000,1161941406,105112664,3441505,539249,31457280
+All.set-operations.mergeRanges/disjoint.10000,2375498437,233445496,8619801,2858205,31457280
+All.set-operations.union.10000,7923553125,483326092,22839547,12155387,33554432
+All.set-operations.intersection/disjoint.10000,2701364062,227806412,7042833,3349224,34603008
+All.set-operations.intersection/overlapping.10000,448427,29630,4264,0,34603008
+All.set-operations.difference.10000,5487715625,476813544,13123163,7084987,34603008
+All.set-operations.invert.10000,18226318750,917570494,63694390,23547102,35651584
+All.construction-conversion.fromRanges/take-N.take-10000,613736,60982,8496,1,35651584
+All.construction-conversion.joinRanges/adjacent.10000,16550243750,1020401670,63183889,21709331,35651584
