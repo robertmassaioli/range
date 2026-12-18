@@ -32,6 +32,29 @@ offsetSpans n =
   | i <- [0 .. n - 1]
   ]
 
+-- | Disjoint spans shifted by an offset supplied by the caller.
+disjointSpansAt :: Int -> Integer -> [Range Integer]
+disjointSpansAt n offset =
+  [ SpanRange (Bound (fromIntegral (i * 3) + offset) Inclusive) (Bound (fromIntegral (i * 3 + 1) + offset) Inclusive)
+  | i <- [0 .. n - 1]
+  ]
+
+-- | Fragmented spans with width 6 and step 10. Shifting by 3 gives genuine
+-- partial interior overlap between corresponding spans while retaining gaps.
+fragmentedSpans :: Int -> Integer -> [Range Integer]
+fragmentedSpans n offset =
+  [ SpanRange (Bound (fromIntegral (i * 10) + offset) Inclusive) (Bound (fromIntegral (i * 10 + 6) + offset) Inclusive)
+  | i <- [0 .. n - 1]
+  ]
+
+-- | Integer spans where each next lower bound is the successor of the prior
+-- upper bound, which is the adjacency relation consumed by joinRanges.
+adjacentIntegerSpans :: Int -> [Range Integer]
+adjacentIntegerSpans n =
+  [ SpanRange (Bound (fromIntegral (i * 2)) Inclusive) (Bound (fromIntegral (i * 2 + 1)) Inclusive)
+  | i <- [0 .. n - 1]
+  ]
+
 -- | A pre-merged Ranges (already normalised)
 mergedInput :: Int -> Ranges Integer
 mergedInput = mergeRanges . disjointSpans
@@ -68,24 +91,59 @@ intersectionTree n = foldl1 Alg.intersection
 main :: IO ()
 main = do
   -- Pre-evaluate all inputs so construction cost is excluded from benchmarks
-  ds10    <- evaluate . force $ disjointSpans 10
-  ds100   <- evaluate . force $ disjointSpans 100
-  ds1000  <- evaluate . force $ disjointSpans 1000
-  os10    <- evaluate . force $ overlappingSpans 10
-  os100   <- evaluate . force $ overlappingSpans 100
-  os1000  <- evaluate . force $ overlappingSpans 1000
-  ms10    <- evaluate . force $ mergedInput 10
-  ms100   <- evaluate . force $ mergedInput 100
-  ms1000  <- evaluate . force $ mergedInput 1000
-  ms10000 <- evaluate . force $ mergedInput 10000
-  off10   <- evaluate . force $ offsetMerged 10
-  off100  <- evaluate . force $ offsetMerged 100
-  off1000 <- evaluate . force $ offsetMerged 1000
-  oms10   <- evaluate . force $ overlappingMerged 10
-  oms100  <- evaluate . force $ overlappingMerged 100
-  oms1000 <- evaluate . force $ overlappingMerged 1000
-  el1000  <- evaluate . force $ elemList 1000
-  el10000 <- evaluate . force $ elemList 10000
+  ds10     <- evaluate . force $ disjointSpans 10
+  ds100    <- evaluate . force $ disjointSpans 100
+  ds1000   <- evaluate . force $ disjointSpans 1000
+  ds10000  <- evaluate . force $ disjointSpans 10000
+  os10     <- evaluate . force $ overlappingSpans 10
+  os100    <- evaluate . force $ overlappingSpans 100
+  os1000   <- evaluate . force $ overlappingSpans 1000
+  os10000  <- evaluate . force $ overlappingSpans 10000
+  ms10     <- evaluate . force $ mergedInput 10
+  ms100    <- evaluate . force $ mergedInput 100
+  ms1000   <- evaluate . force $ mergedInput 1000
+  ms10000  <- evaluate . force $ mergedInput 10000
+  off10    <- evaluate . force $ offsetMerged 10
+  off100   <- evaluate . force $ offsetMerged 100
+  off1000  <- evaluate . force $ offsetMerged 1000
+  off10000 <- evaluate . force $ offsetMerged 10000
+  oms10    <- evaluate . force $ overlappingMerged 10
+  oms100   <- evaluate . force $ overlappingMerged 100
+  oms1000  <- evaluate . force $ overlappingMerged 1000
+  oms10000 <- evaluate . force $ overlappingMerged 10000
+  el1000   <- evaluate . force $ elemList 1000
+  el10000  <- evaluate . force $ elemList 10000
+
+  let sortedMergeN = 80000
+      reverseMergeN = 12000
+      overlapMergeN = 150000
+      fragmentedN = 30000
+      disjointIntersectionN = 45000
+      outputIntersectionN = 22000
+      partialDifferenceN = 18000
+      invertN = 8000
+      joinN = 100000
+  hcSortedMerge <- evaluate . force $ disjointSpans sortedMergeN
+  hcReverseMerge <- evaluate . force $ reverse (disjointSpans reverseMergeN)
+  hcOverlapMerge <- evaluate . force $ overlappingSpans overlapMergeN
+  hcFragmentedLeft <- evaluate . force $ fragmentedSpans fragmentedN 0
+  hcFragmentedRight <- evaluate . force $ fragmentedSpans fragmentedN 3
+  hcFragmentedLeftSet <- evaluate . force $ mergeRanges hcFragmentedLeft
+  hcFragmentedRightSet <- evaluate . force $ mergeRanges hcFragmentedRight
+  hcDisjointLeft <- evaluate . force $ disjointSpans disjointIntersectionN
+  hcDisjointRight <- evaluate . force $ disjointSpansAt disjointIntersectionN (fromIntegral (disjointIntersectionN * 3))
+  hcDisjointLeftSet <- evaluate . force $ mergeRanges hcDisjointLeft
+  hcDisjointRightSet <- evaluate . force $ mergeRanges hcDisjointRight
+  hcIntersectionLeft <- evaluate . force $ fragmentedSpans outputIntersectionN 0
+  hcIntersectionRight <- evaluate . force $ fragmentedSpans outputIntersectionN 3
+  hcIntersectionLeftSet <- evaluate . force $ mergeRanges hcIntersectionLeft
+  hcIntersectionRightSet <- evaluate . force $ mergeRanges hcIntersectionRight
+  hcDifferenceLeft <- evaluate . force $ fragmentedSpans partialDifferenceN 0
+  hcDifferenceRight <- evaluate . force $ fragmentedSpans partialDifferenceN 3
+  hcDifferenceLeftSet <- evaluate . force $ mergeRanges hcDifferenceLeft
+  hcDifferenceRightSet <- evaluate . force $ mergeRanges hcDifferenceRight
+  hcInvertInput <- evaluate . force $ mergeRanges (disjointSpans invertN)
+  hcJoinInput <- evaluate . force $ mergeRanges (adjacentIntegerSpans joinN)
 
   defaultMain
     [ bgroup "point-queries"
@@ -123,45 +181,53 @@ main = do
 
     , bgroup "set-operations"
         [ bgroup "mergeRanges/already-merged"
-            [ bench "10"   $ nf mergeRanges ds10
-            , bench "100"  $ nf mergeRanges ds100
-            , bench "1000" $ nf mergeRanges ds1000
+            [ bench "10"    $ nf mergeRanges ds10
+            , bench "100"   $ nf mergeRanges ds100
+            , bench "1000"  $ nf mergeRanges ds1000
+            , bench "10000" $ nf mergeRanges ds10000
             ]
         , bgroup "mergeRanges/fully-overlapping"
-            [ bench "10"   $ nf mergeRanges os10
-            , bench "100"  $ nf mergeRanges os100
-            , bench "1000" $ nf mergeRanges os1000
+            [ bench "10"    $ nf mergeRanges os10
+            , bench "100"   $ nf mergeRanges os100
+            , bench "1000"  $ nf mergeRanges os1000
+            , bench "10000" $ nf mergeRanges os10000
             ]
         , bgroup "mergeRanges/disjoint"
-            [ bench "10"   $ nf mergeRanges ds10
-            , bench "100"  $ nf mergeRanges ds100
-            , bench "1000" $ nf mergeRanges ds1000
+            [ bench "10"    $ nf mergeRanges ds10
+            , bench "100"   $ nf mergeRanges ds100
+            , bench "1000"  $ nf mergeRanges ds1000
+            , bench "10000" $ nf mergeRanges ds10000
             ]
         , bgroup "union"
-            [ bench "10"   $ nf (union ms10)   ms10
-            , bench "100"  $ nf (union ms100)  ms100
-            , bench "1000" $ nf (union ms1000) ms1000
+            [ bench "10"    $ nf (union ms10)    ms10
+            , bench "100"   $ nf (union ms100)   ms100
+            , bench "1000"  $ nf (union ms1000)  ms1000
+            , bench "10000" $ nf (union ms10000) ms10000
             ]
         , bgroup "intersection/disjoint"
             -- Two pre-merged sets offset so they share no values — result is empty
-            [ bench "10"   $ nf (intersection ms10)   off10
-            , bench "100"  $ nf (intersection ms100)  off100
-            , bench "1000" $ nf (intersection ms1000) off1000
+            [ bench "10"    $ nf (intersection ms10)    off10
+            , bench "100"   $ nf (intersection ms100)   off100
+            , bench "1000"  $ nf (intersection ms1000)  off1000
+            , bench "10000" $ nf (intersection ms10000) off10000
             ]
         , bgroup "intersection/overlapping"
-            [ bench "10"   $ nf (intersection oms10)   oms10
-            , bench "100"  $ nf (intersection oms100)  oms100
-            , bench "1000" $ nf (intersection oms1000) oms1000
+            [ bench "10"    $ nf (intersection oms10)    oms10
+            , bench "100"   $ nf (intersection oms100)   oms100
+            , bench "1000"  $ nf (intersection oms1000)  oms1000
+            , bench "10000" $ nf (intersection oms10000) oms10000
             ]
         , bgroup "difference"
-            [ bench "10"   $ nf (difference ms10)   ms10
-            , bench "100"  $ nf (difference ms100)  ms100
-            , bench "1000" $ nf (difference ms1000) ms1000
+            [ bench "10"    $ nf (difference ms10)    ms10
+            , bench "100"   $ nf (difference ms100)   ms100
+            , bench "1000"  $ nf (difference ms1000)  ms1000
+            , bench "10000" $ nf (difference ms10000) ms10000
             ]
         , bgroup "invert"
-            [ bench "10"   $ nf invert ms10
-            , bench "100"  $ nf invert ms100
-            , bench "1000" $ nf invert ms1000
+            [ bench "10"    $ nf invert ms10
+            , bench "100"   $ nf invert ms100
+            , bench "1000"  $ nf invert ms1000
+            , bench "10000" $ nf invert ms10000
             ]
         ]
 
@@ -172,9 +238,10 @@ main = do
             , bench "take-10000" $ nf (take 10000 . fromRanges) ms10
             ]
         , bgroup "joinRanges/adjacent"
-            [ bench "10"   $ nf joinRanges ms10
-            , bench "100"  $ nf joinRanges ms100
-            , bench "1000" $ nf joinRanges ms1000
+            [ bench "10"    $ nf joinRanges ms10
+            , bench "100"   $ nf joinRanges ms100
+            , bench "1000"  $ nf joinRanges ms1000
+            , bench "10000" $ nf joinRanges ms10000
             ]
         ]
 
@@ -188,6 +255,30 @@ main = do
             [ bench "5"  $ nf Alg.eval (intersectionTree 5)
             , bench "10" $ nf Alg.eval (intersectionTree 10)
             , bench "20" $ nf Alg.eval (intersectionTree 20)
+            ]
+        ]
+
+    , bgroup "hill-climb"
+        [ bgroup "mergeRanges"
+            [ bench "sorted-disjoint-80000" $ nf mergeRanges hcSortedMerge
+            , bench "reverse-disjoint-12000" $ nf mergeRanges hcReverseMerge
+            , bench "ordered-overlapping-150000" $ nf mergeRanges hcOverlapMerge
+            ]
+        , bgroup "union"
+            [ bench "fragmented-partial-overlap-30000" $ nf (union hcFragmentedLeftSet) hcFragmentedRightSet
+            ]
+        , bgroup "intersection"
+            [ bench "disjoint-relative-offset-45000" $ nf (intersection hcDisjointLeftSet) hcDisjointRightSet
+            , bench "many-output-spans-22000" $ nf (intersection hcIntersectionLeftSet) hcIntersectionRightSet
+            ]
+        , bgroup "difference"
+            [ bench "many-partial-overlaps-18000" $ nf (difference hcDifferenceLeftSet) hcDifferenceRightSet
+            ]
+        , bgroup "invert"
+            [ bench "many-fragmented-spans-8000" $ nf invert hcInvertInput
+            ]
+        , bgroup "joinRanges"
+            [ bench "adjacent-integer-spans-100000" $ nf joinRanges hcJoinInput
             ]
         ]
     ]

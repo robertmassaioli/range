@@ -48,7 +48,87 @@ storeRange (SingletonRange x) =
       , spanRanges = [(Bound x Inclusive, Bound x Inclusive)] }
 
 storeRanges :: (Ord a) => RangeMerge a -> [Range a] -> RangeMerge a
-storeRanges start ranges = foldr unionRangeMerges start (map storeRange ranges)
+storeRanges start ranges = case ranges of
+   InfiniteRange:_ -> IRM
+   _ -> case start of
+      RM Nothing Nothing [] -> case orderedSpans ranges of
+         Just spans -> RM Nothing Nothing spans
+         Nothing -> reduce start ranges
+      _ -> reduce start ranges
+  where
+   reduce :: (Ord a) => RangeMerge a -> [Range a] -> RangeMerge a
+   reduce start' ranges' = unionRangeMerges start' (go (map storeRange ranges'))
+
+   -- Normalize and coalesce ordered finite inputs in one sweep. Keep the
+   -- previous input lower bound separate from the pending coalesced span so
+   -- an absorbed input cannot conceal a later out-of-order span.
+   orderedSpans :: (Ord a) => [Range a] -> Maybe [(Bound a, Bound a)]
+   orderedSpans = goOrdered Nothing Nothing Nothing []
+
+   goOrdered
+      :: (Ord a)
+      => Maybe (Bound a)
+      -> Maybe (Bound a)
+      -> Maybe (Bound a)
+      -> [(Bound a, Bound a)]
+      -> [Range a]
+      -> Maybe [(Bound a, Bound a)]
+   goOrdered _ pendingLower pendingUpper acc [] =
+      Just (reverse (finishPending pendingLower pendingUpper acc))
+   goOrdered previous pendingLower pendingUpper acc (r:rs) = case r of
+      SingletonRange x ->
+         let point = Bound x Inclusive
+         in addOrderedSpan previous pendingLower pendingUpper acc point point rs
+      SpanRange (Bound x xType) (Bound y yType) -> case compare x y of
+         LT -> addOrderedSpan previous pendingLower pendingUpper acc
+            (Bound x xType) (Bound y yType) rs
+         GT -> addOrderedSpan previous pendingLower pendingUpper acc
+            (Bound y yType) (Bound x xType) rs
+         EQ -> case (xType, yType) of
+            (Exclusive, Exclusive) -> goOrdered previous pendingLower pendingUpper acc rs
+            _ -> let point = Bound x Inclusive
+                 in addOrderedSpan previous pendingLower pendingUpper acc point point rs
+      _ -> Nothing
+
+   finishPending :: Maybe (Bound a) -> Maybe (Bound a) -> [(Bound a, Bound a)] -> [(Bound a, Bound a)]
+   finishPending (Just lower) (Just upper) acc = (lower, upper) : acc
+   finishPending _ _ acc = acc
+
+   addOrderedSpan
+      :: (Ord a)
+      => Maybe (Bound a)
+      -> Maybe (Bound a)
+      -> Maybe (Bound a)
+      -> [(Bound a, Bound a)]
+      -> Bound a
+      -> Bound a
+      -> [Range a]
+      -> Maybe [(Bound a, Bound a)]
+   addOrderedSpan previous pendingLower pendingUpper acc lower upper remaining
+      | maybe False (\p -> compareLower p lower == GT) previous = Nothing
+      | otherwise = case (pendingLower, pendingUpper) of
+         (Nothing, Nothing) -> goOrdered (Just lower) (Just lower) (Just upper) acc remaining
+         (Just currentLower, Just currentUpper) ->
+            case compareUpperToLower currentUpper lower of
+               LT -> goOrdered (Just lower) (Just lower) (Just upper)
+                  ((currentLower, currentUpper):acc) remaining
+               _ ->
+                  let mergedUpper = case compareHigher currentUpper upper of
+                        GT -> currentUpper
+                        _ -> upper
+                  in goOrdered (Just lower) (Just currentLower) (Just mergedUpper) acc remaining
+         _ -> Nothing
+
+   go :: (Ord a) => [RangeMerge a] -> RangeMerge a
+   go [] = emptyRangeMerge
+   go (IRM:_) = IRM
+   go [r] = r
+   go rs = go (pairs rs)
+
+   pairs :: (Ord a) => [RangeMerge a] -> [RangeMerge a]
+   pairs (IRM:_) = [IRM]
+   pairs (a:b:rs) = unionRangeMerges a b : pairs rs
+   pairs rs = rs
 
 loadRanges :: (Ord a) => [Range a] -> RangeMerge a
 loadRanges = storeRanges emptyRangeMerge

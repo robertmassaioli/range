@@ -138,7 +138,7 @@ boundCmp ab@(Bound a _) (xb@(Bound x _), yb)
 -- This is the point-in-span primitive. 'boundsOverlapType' is built on top
 -- of it and handles the span-vs-span case. Replacing call sites of this
 -- function with 'boundsOverlapType' would require constructing a degenerate
--- span @(b, b)@ for each point — see @ai-planning/boundIsBetween-todo.md@
+-- span @(b, b)@ for each point — see @ai/notes/003-bound-is-between-analysis.md@
 -- for the full analysis.
 boundIsBetween :: (Ord a) => Bound a -> (Bound a, Bound a) -> OverlapType
 boundIsBetween (Bound a aType) (Bound x xType, Bound y yType)

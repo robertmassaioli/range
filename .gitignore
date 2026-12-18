@@ -18,3 +18,11 @@
 
 # Idea
 /.idea
+
+# Generated Haskell profiling outputs; keep the human-written notes and CSV summaries.
+/ai/profiling/**/*.tar.gz
+/ai/profiling/**/*.eventlog*
+/ai/profiling/**/*.prof
+/ai/profiling/**/*.hp
+/ai/profiling/**/*.html
+/ai/profiling/**/*.txt

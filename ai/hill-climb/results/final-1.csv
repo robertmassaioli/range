@@ -1,0 +1,14 @@
+Name,Mean (ps),2*Stdev (ps)
+All.point-queries.inRanges/disjoint-spans.10000,120024,7364
+All.point-queries.inRanges/vs-elem.inRanges-10000,121397,7372
+All.point-queries.inRanges/vs-elem.elem-10000,73766015,4395488
+All.set-operations.mergeRanges/already-merged.10000,1219409375,54991548
+All.set-operations.mergeRanges/fully-overlapping.10000,1074883593,56668600
+All.set-operations.mergeRanges/disjoint.10000,1197572265,61028932
+All.set-operations.union.10000,4482935937,244059832
+All.set-operations.intersection/disjoint.10000,2840526562,215948264
+All.set-operations.intersection/overlapping.10000,370701,31208
+All.set-operations.difference.10000,4877862500,451797534
+All.set-operations.invert.10000,18623725000,1763642714
+All.construction-conversion.fromRanges/take-N.take-10000,687492,53740
+All.construction-conversion.joinRanges/adjacent.10000,17683556250,929170096
