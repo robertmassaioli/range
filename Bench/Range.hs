@@ -114,8 +114,6 @@ main = do
   el1000   <- evaluate . force $ elemList 1000
   el10000  <- evaluate . force $ elemList 10000
 
-  -- Tentative hill-climb sizes: Robert will calibrate these on the previous
-  -- winning source before freezing the formal baseline.
   let sortedMergeN = 80000
       reverseMergeN = 12000
       overlapMergeN = 150000
