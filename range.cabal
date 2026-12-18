@@ -10,7 +10,7 @@ name:                range
 -- PVP summary:      +-+------- breaking API changes
 --                   | | +----- non-breaking API additions
 --                   | | | +--- code changes with no API change
-version:             1.0.0.0
+version:             1.0.1.0
 
 -- A short (one-line) description of the package.
 synopsis:            An efficient and versatile range library.
@@ -52,6 +52,7 @@ build-type:          Simple
 
 -- Constraint on the version of Cabal needed to build this package.
 cabal-version:       >=1.10
+extra-source-files:  ChangeLog.md
 
 source-repository head
   type:     git
