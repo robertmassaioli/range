@@ -1,10 +1,15 @@
 # Releasing to Hackage
 
-Publishing a GitHub Release triggers `.github/workflows/publish-hackage.yml`.
-The release tag must be `v<version>` and match the `version` field in
-`range.cabal`. The workflow rejects GitHub prereleases. For a stable
-release, it checks the version match, builds and tests the tagged source,
-creates its source distribution, and publishes that exact version to Hackage.
+Publishing a GitHub Release triggers `.github/workflows/publish-hackage.yml`
+when the workflow is present on the release tag. The release tag must be
+`v<version>` and match the `version` field in `range.cabal`. The workflow
+rejects GitHub prereleases, checks the version match, builds and tests the
+tagged source, creates its source distribution, and publishes that exact
+version to Hackage.
+
+For a release whose tag predates this workflow, run it manually from the
+default branch with the existing stable release tag as its `release_tag`
+input. It performs the same checks before publishing.
 
 ## Configure the Hackage credential
 
